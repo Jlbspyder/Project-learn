@@ -6,7 +6,7 @@ await db.$connect()
 const stopWorker = await startProcessingWorker()
 const server = createApp().listen(
   Number(process.env.PORT ?? 3001),
-  '127.0.0.1',
+  process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1',
   () => console.log('Learn API ready'),
 )
 for (const signal of ['SIGTERM', 'SIGINT'])

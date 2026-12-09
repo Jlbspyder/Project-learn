@@ -13,6 +13,7 @@ import express, {
 import cookieParser from 'cookie-parser'
 import { rateLimit } from 'express-rate-limit'
 import { timingSafeEqual } from 'node:crypto'
+import { resolve } from 'node:path'
 import { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { db } from '../model/db.js'
@@ -243,6 +244,15 @@ export function createApp(
   app.use('/api', (_req, _res, next) =>
     next(new HttpError(404, 'Endpoint not found')),
   )
+  if (production) {
+    const frontend = resolve('data/build-client')
+    app.use(express.static(frontend))
+    app.get('/{*path}', (req, res, next) => {
+      // Missing bundles and other files must remain 404s, not return HTML.
+      if (req.path.startsWith('/assets/') || !req.accepts('html')) return next()
+      res.sendFile(resolve(frontend, 'index.html'))
+    })
+  }
   app.use(
     (error: unknown, _req: Request, res: Response, _next: NextFunction) => {
       void _next // Express identifies error handlers by all four parameters.
