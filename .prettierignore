@@ -1,0 +1,11 @@
+node_modules
+dist
+server/dist
+.npm-cache
+data
+package-lock.json
+README.md
+playwright-report
+test-results
+# Preserve the supplied requirements document's original formatting.
+LEARN_DEVELOPMENT_ROADMAP.md

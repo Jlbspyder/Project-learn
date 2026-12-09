@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TEACHER
+  PUPIL
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  role         Role
+  displayName  String
+  email        String       @unique
+  passwordHash String
+  isGuest      Boolean      @default(false)
+  status       Status       @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  sessions     Session[]
+  classrooms   Classroom[]
+  subjects     Subject[]
+  enrollments  Enrollment[]
+  auditEvents  AuditEvent[]
+  lessons      Lesson[]
+  assets       Asset[]
+  progress     Progress[]
+}
+
+model Session {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  tokenHash String   @unique
+  csrfToken String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Classroom {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  teacherId   String       @db.ObjectId
+  teacher     User         @relation(fields: [teacherId], references: [id])
+  name        String
+  gradeBand   String
+  status      Status       @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  enrollments Enrollment[]
+  invitations Invitation[]
+  assignments Assignment[]
+
+  @@index([teacherId, createdAt])
+}
+
+model Subject {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  teacherId   String   @db.ObjectId
+  teacher     User     @relation(fields: [teacherId], references: [id])
+  name        String
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lessons     Lesson[]
+
+  @@unique([teacherId, name])
+  @@index([teacherId, createdAt])
+}
+
+enum LessonStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AssetKind {
+  AUDIO
+  MATERIAL
+}
+
+model Lesson {
+  id                   String          @id @default(auto()) @map("_id") @db.ObjectId
+  teacherId            String          @db.ObjectId
+  teacher              User            @relation(fields: [teacherId], references: [id])
+  subjectId            String          @db.ObjectId
+  subject              Subject         @relation(fields: [subjectId], references: [id])
+  title                String
+  description          String          @default("")
+  gradeBand            String
+  objectives           String[]
+  notes                String          @default("")
+  tutoringInstructions String          @default("")
+  manualQuestions      Json            @default("[]")
+  status               LessonStatus    @default(DRAFT)
+  revision             Int             @default(1)
+  publishedVersion     Int             @default(0)
+  draftAssetIds        String[]        @db.ObjectId
+  workflowClassroomId  String?         @db.ObjectId
+  preparedVersionId    String?         @db.ObjectId
+  assets               Asset[]
+  versions             LessonVersion[]
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([teacherId, subjectId, updatedAt])
+}
+
+// Immutable snapshots: assignments never follow subsequent draft edits.
+model LessonVersion {
+  id                   String       @id @default(auto()) @map("_id") @db.ObjectId
+  lessonId             String       @db.ObjectId
+  lesson               Lesson       @relation(fields: [lessonId], references: [id])
+  version              Int
+  title                String
+  description          String
+  subjectName          String
+  gradeBand            String
+  objectives           String[]
+  notes                String
+  tutoringInstructions String
+  manualQuestions      Json
+  assetIds             String[]     @db.ObjectId
+  assignments          Assignment[]
+  publishedAt          DateTime     @default(now())
+
+  @@unique([lessonId, version])
+}
+
+model Asset {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId          String    @db.ObjectId
+  owner            User      @relation(fields: [ownerId], references: [id])
+  lessonId         String    @db.ObjectId
+  lesson           Lesson    @relation(fields: [lessonId], references: [id])
+  kind             AssetKind
+  storageKey       String    @unique
+  originalName     String
+  mimeType         String
+  size             Int
+  sha256           String
+  durationMs       Int?
+  processingStatus String    @default("NOT_REQUESTED")
+  extractedText    String?
+  extractionStatus String    @default("NOT_APPLICABLE")
+  createdAt        DateTime  @default(now())
+
+  @@index([lessonId, createdAt])
+}
+
+model Assignment {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  classroomId     String        @db.ObjectId
+  classroom       Classroom     @relation(fields: [classroomId], references: [id])
+  lessonVersionId String        @db.ObjectId
+  lessonVersion   LessonVersion @relation(fields: [lessonVersionId], references: [id])
+  status          Status        @default(ACTIVE)
+  dueAt           DateTime?
+  progress        Progress[]
+  createdAt       DateTime      @default(now())
+
+  @@unique([classroomId, lessonVersionId])
+}
+
+model Progress {
+  id             String     @id @default(auto()) @map("_id") @db.ObjectId
+  pupilId        String     @db.ObjectId
+  pupil          User       @relation(fields: [pupilId], references: [id])
+  assignmentId   String     @db.ObjectId
+  assignment     Assignment @relation(fields: [assignmentId], references: [id])
+  assetId        String     @db.ObjectId
+  positionMs     Int
+  completed      Boolean    @default(false)
+  lastActivityAt DateTime   @updatedAt
+
+  @@unique([pupilId, assignmentId, assetId])
+}
+
+model Enrollment {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  classroomId String    @db.ObjectId
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  pupilId     String    @db.ObjectId
+  pupil       User      @relation(fields: [pupilId], references: [id])
+  status      Status    @default(ACTIVE)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([classroomId, pupilId])
+  @@index([pupilId, status])
+}
+
+model Invitation {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  classroomId String    @db.ObjectId
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  codeHash    String    @unique
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  usageLimit  Int
+  uses        Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([classroomId, createdAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String   @db.ObjectId
+  actor     User     @relation(fields: [actorId], references: [id])
+  action    String
+  targetId  String   @db.ObjectId
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+}
+
+// Phase 3 supplementary artifacts. No mutations to published LessonVersion.
+model SourceExtraction {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  cacheKey  String   @unique
+  assetId   String   @db.ObjectId
+  ownerId   String   @db.ObjectId
+  segments  Json
+  method    String
+  model     String?
+  createdAt DateTime @default(now())
+}
+
+model LessonKnowledge {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  lessonId        String    @db.ObjectId
+  lessonVersionId String    @db.ObjectId
+  ownerId         String    @db.ObjectId
+  sequence        Int
+  revision        Int       @default(1)
+  status          String    @default("DRAFT")
+  sources         Json
+  content         Json
+  instructions    String
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([lessonVersionId, sequence])
+  @@index([ownerId, lessonId, createdAt])
+}
+
+model ProcessingJob {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId         String    @db.ObjectId
+  lessonId        String    @db.ObjectId
+  lessonVersionId String    @db.ObjectId
+  knowledgeId     String?   @db.ObjectId
+  kind            String
+  status          String    @default("QUEUED")
+  dedupeKey       String    @unique
+  input           Json
+  attempts        Int       @default(0)
+  error           String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([status, createdAt])
+  @@index([ownerId, lessonId, createdAt])
+}
+
+// Reserve a conservative amount before each call, including failed/ambiguous calls.
+model AIUsage {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId           String   @db.ObjectId
+  jobId             String   @db.ObjectId
+  operation         String
+  model             String
+  returnedModel     String?
+  instructions      String
+  providerRequestId String?
+  status            String   @default("RESERVED")
+  reservedUsd       Float
+  estimatedUsd      Float?
+  inputTokens       Int?
+  outputTokens      Int?
+  durationMs        Int?
+  createdAt         DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+}
+
+model AIBudget {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  day         String @unique
+  reservedUsd Float  @default(0)
+  requests    Int    @default(0)
+}
+
+// Phase 4A: bounded session progress only; no official grades or mastery profile.
+model TutorSession {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  pupilId      String    @db.ObjectId
+  assignmentId String    @db.ObjectId
+  knowledgeId  String    @db.ObjectId
+  mode         String
+  revision     Int       @default(1)
+  busyUntil    DateTime?
+  turns        Json
+  step         Int       @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([pupilId, assignmentId, mode])
+}
+
+model TutorRequest {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  sessionId String   @db.ObjectId
+  requestId String
+  status    String   @default("RUNNING")
+  createdAt DateTime @default(now())
+
+  @@unique([sessionId, requestId])
+}

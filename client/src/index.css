@@ -1,0 +1,77 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #141313;
+  background: #f1eee7;
+  font-synthesis: none;
+  line-height: 1.6;
+}
+body {
+  margin: 0;
+  min-width: 320px;
+}
+p {
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+a {
+  color: #85254c;
+  text-underline-offset: 3px;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+  background: #ec8fb3;
+  border: 1px solid #c76a93;
+  color: #141313;
+  padding: 0.45rem 0.85rem;
+  border-radius: 5px;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+input,
+select {
+  display: block;
+  width: 100%;
+  border: 1px solid #8b9d96;
+  border-radius: 5px;
+  padding: 0.6rem;
+  background: white;
+  color: #1f3531;
+}
+label {
+  display: block;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+h1 {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  line-height: 1.2;
+}
+h2 {
+  font-size: 1.25rem;
+}
+.light {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
