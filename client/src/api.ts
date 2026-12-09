@@ -39,7 +39,11 @@ export async function api<T>(
     if (response.status === 401) useSession.getState().setSession(null)
     const details = body?.error?.details
       ?.map(
-        (d: { field: string; message: string }) => `${d.field}: ${d.message}`,
+        (d: { field: string; message: string }) => {
+          if (d.field === 'gradeBand')
+            return 'Enter a class level, such as Primary 2, then try again.'
+          return `${d.field}: ${d.message}`
+        },
       )
       .join('; ')
     throw new ApiError(

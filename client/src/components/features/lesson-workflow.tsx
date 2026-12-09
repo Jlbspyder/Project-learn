@@ -45,10 +45,15 @@ function Details({
       notes: lesson?.notes ?? '',
     }
     try {
-      return {
+      const restored = {
         ...initial,
         ...JSON.parse(sessionStorage.getItem(storageKey) ?? '{}'),
       }
+      if (!restored.gradeBand?.trim()) {
+        restored.gradeBand =
+          classrooms.find((c) => c.id === restored.classroomId)?.gradeBand ?? ''
+      }
+      return restored
     } catch {
       return initial
     }
@@ -63,7 +68,14 @@ function Details({
       label={lesson ? 'Save details' : 'Continue'}
       successMessage={lesson ? 'Draft saved.' : ''}
       submit={async () => {
-        await save(fields)
+        const gradeBand =
+          fields.gradeBand.trim() ||
+          classrooms.find((c) => c.id === fields.classroomId)?.gradeBand.trim() ||
+          ''
+        if (!gradeBand) {
+          throw new Error('Enter a class level, such as Primary 2, then try again.')
+        }
+        await save({ ...fields, gradeBand })
         sessionStorage.removeItem(storageKey)
       }}
     >
@@ -129,9 +141,16 @@ function Details({
           onChange={(e) => change({ title: e.target.value })}
         />
       </label>
-      {fields.gradeBand && (
-        <p className="muted">Class level: {fields.gradeBand}</p>
-      )}
+      <label>
+        Class level
+        <input
+          required
+          maxLength={120}
+          placeholder="For example, Primary 2"
+          value={fields.gradeBand}
+          onChange={(e) => change({ gradeBand: e.target.value })}
+        />
+      </label>
       <details>
         <summary>Optional lesson details</summary>
         <label>
