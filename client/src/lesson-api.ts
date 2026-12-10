@@ -15,6 +15,7 @@ export type Lesson = {
   id: string
   createdAt: string
   uploadedAt?: string | null
+  materialTypes?: string[]
   subjectId: string
   workflowClassroomId?: string | null
   preparedVersionId?: string | null
@@ -35,7 +36,7 @@ export type Assignment = {
   id: string
   lessonVersionId?: string
   classroomId: string
-  classroom: { name: string }
+  classroom: { name: string; teacher?: { displayName: string } }
   dueAt: string | null
   progress: ListeningProgress[]
   lessonVersion: {
@@ -80,6 +81,7 @@ export type ListeningProgress = {
 }
 export type AssignedLesson = {
   id: string
+  teacher?: { displayName: string }
   classroomName: string
   dueAt: string | null
   lessonVersion: Pick<

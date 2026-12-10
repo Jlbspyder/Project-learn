@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type Subject, type Classroom } from '../../api'
+import { api, allPages, type Subject, type Classroom } from '../../api'
 import {
   type Lesson,
   type Assignment,
@@ -103,8 +103,10 @@ const readLesson = (data: FormData, existing?: Lesson) => ({
 
 export function LessonLibrary({
   createOnly = false,
+  embedded = false,
 }: {
   createOnly?: boolean
+  embedded?: boolean
 }) {
   const cache = useQueryClient()
   const [params] = useSearchParams()
@@ -114,36 +116,48 @@ export function LessonLibrary({
   const navigate = useNavigate(),
     [page, setPage] = useState(1),
     [subjectId, setSubjectId] = useState('')
+  const [search, setSearch] = useState('')
+  const [grade, setGrade] = useState('')
+  const [deleteError, setDeleteError] = useState<unknown>(null)
+  const [deleting, setDeleting] = useState(false)
   const subjects = useQuery({
     queryKey: ['subjects', 'select'],
-    queryFn: () => api<Subject[]>('/subjects'),
+    queryFn: () => allPages<Subject>('/subjects'),
   })
   const lessons = useQuery({
     enabled: !createOnly,
-    queryKey: ['lessons', subjectId, page],
+    queryKey: ['lessons', subjectId, page, search, grade],
     queryFn: () =>
       api<Lesson[]>(
-        `/lessons?page=${page}${subjectId ? `&subjectId=${subjectId}` : ''}`,
+        `/lessons?page=${page}${subjectId ? `&subjectId=${subjectId}` : ''}&search=${encodeURIComponent(search)}&grade=${encodeURIComponent(grade)}`,
       ),
   })
   return (
     <>
       {createOnly && <Link to="/teacher/lessons">Back to lesson library</Link>}
-      <h1>
-        {createOnly ? (
-          <>
-            Create a <mark>new lesson</mark>
-          </>
-        ) : (
-          <>
-            Your <mark>lesson library</mark>
-          </>
-        )}
-      </h1>
-      <p>
-        Record your voice. Share your knowledge. Keep every classroom learning.
-      </p>
+      {embedded ? (
+        <h2>My teaching materials</h2>
+      ) : (
+        <h1>
+          {createOnly ? (
+            <>
+              Create a <mark>new lesson</mark>
+            </>
+          ) : (
+            <>
+              Your <mark>lesson library</mark>
+            </>
+          )}
+        </h1>
+      )}
+      {!embedded && (
+        <p>
+          Record your voice. Share your knowledge. Keep every classroom
+          learning.
+        </p>
+      )}
       <ErrorMessage error={subjects.error || lessons.error} />
+      <ErrorMessage error={deleteError} />
       {(subjects.isError || lessons.isError) && (
         <button
           onClick={() => {
@@ -168,30 +182,66 @@ export function LessonLibrary({
           <>
             <section className="card">
               <h2>Saved lessons</h2>
-              <label>
-                Filter by subject
-                <select
-                  value={subjectId}
-                  onChange={(e) => {
-                    setSubjectId(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">All subjects</option>
-                  {subjects.data?.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="library-filters">
+                <label>
+                  Search lessons
+                  <input
+                    type="search"
+                    maxLength={120}
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value)
+                      setPage(1)
+                    }}
+                  />
+                </label>
+                <label>
+                  Class level
+                  <select
+                    value={grade}
+                    onChange={(e) => {
+                      setGrade(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option value="">All class levels</option>
+                    {[1, 2, 3, 4, 5, 6].map((n) => (
+                      <option key={n}>Primary {n}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Filter by subject
+                  <select
+                    value={subjectId}
+                    onChange={(e) => {
+                      setSubjectId(e.target.value)
+                      setPage(1)
+                    }}
+                  >
+                    <option value="">All subjects</option>
+                    {subjects.data?.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
               {lessons.isPending && <p role="status">Loading lessons…</p>}
               {lessons.data?.length === 0 && (
-                <p>No lessons yet. Save your first draft.</p>
+                <p>
+                  {search || grade || subjectId
+                    ? 'No matching lessons. Try changing your filters.'
+                    : 'No lessons yet. Save your first draft.'}
+                </p>
               )}
               <ul className="library-lessons">
                 {lessons.data?.map((lesson) => (
                   <li key={lesson.id}>
+                    <span className="material-icon" aria-hidden="true">
+                      ▤
+                    </span>
                     <div className="library-lesson-title">
                       <Link to={`/teacher/lessons/${lesson.id}/read`}>
                         {lesson.title}
@@ -201,11 +251,48 @@ export function LessonLibrary({
                       </Link>
                     </div>
                     <p>
-                      {lesson.subject.name} ·{' '}
+                      {lesson.subject.name} · {lesson.gradeBand} ·{' '}
                       {lesson.status === 'DRAFT'
                         ? 'Draft'
                         : 'Published; draft can be revised'}
                     </p>
+                    <p>
+                      {[
+                        ...(lesson.materialTypes ?? []),
+                        ...(lesson.notes ? ['Written lesson'] : []),
+                      ].join(' · ') || 'No material yet'}
+                    </p>
+                    <Link to={`/teacher/lessons/${lesson.id}/edit`}>
+                      Open lesson
+                    </Link>
+                    <button
+                      disabled={deleting}
+                      onClick={async () => {
+                        if (
+                          !window.confirm(
+                            `Delete “${lesson.title}” from your library? Existing classroom assignments and published recordings will be kept.`,
+                          )
+                        )
+                          return
+                        setDeleting(true)
+                        setDeleteError(null)
+                        try {
+                          await api(`/lessons/${lesson.id}`, 'DELETE')
+                          await cache.invalidateQueries({
+                            queryKey: ['lessons'],
+                          })
+                          await cache.invalidateQueries({
+                            queryKey: ['dashboard'],
+                          })
+                        } catch (error) {
+                          setDeleteError(error)
+                        } finally {
+                          setDeleting(false)
+                        }
+                      }}
+                    >
+                      Delete {lesson.title}
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -675,6 +762,14 @@ export function AssignedLessons({
               <p>
                 {a.classroom.name} · {a.lessonVersion.subjectName}
               </p>
+              {!teacher && a.classroom.teacher && (
+                <p className="pupil-teacher">
+                  <span className="teacher-avatar small" aria-hidden="true">
+                    {a.classroom.teacher.displayName.slice(0, 1).toUpperCase()}
+                  </span>{' '}
+                  {a.classroom.teacher.displayName}
+                </p>
+              )}
               <p>
                 {!teacher && a.learningState
                   ? {
@@ -731,6 +826,14 @@ export function PupilLesson() {
           <p>
             {value.classroomName} · {value.lessonVersion.gradeBand}
           </p>
+          {value.teacher && (
+            <p className="pupil-teacher">
+              <span className="teacher-avatar small" aria-hidden="true">
+                {value.teacher.displayName.slice(0, 1).toUpperCase()}
+              </span>
+              {value.teacher.displayName}
+            </p>
+          )}
           <TutorLaunch assignmentId={id!} />
           <section className="card">
             <h2>About this lesson</h2>

@@ -2738,3 +2738,121 @@ main:has(> .classroom-page) {
 .demo-explanation svg {
   max-height: 170px;
 }
+.teacher-profile {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1rem;
+  flex-wrap: wrap;
+}
+.teacher-profile h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  text-align: left;
+}
+.teacher-profile p {
+  margin-block: 0.35rem;
+}
+.teacher-profile > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.teacher-profile > .actions {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.teacher-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: #ed91b5;
+  border: 2px solid #292521;
+  font-size: 1.7rem;
+  font-weight: bold;
+}
+.teacher-avatar.small {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+}
+.profile-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.teacher-workspace .classroom-tabs {
+  flex-wrap: wrap;
+}
+.teacher-workspace .library-lessons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.teacher-workspace .library-lessons > li {
+  border: 1px solid #b7aca6;
+  border-radius: 5px;
+  padding: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: #fffdfa;
+}
+.teacher-workspace .lesson-library-layout {
+  display: block;
+}
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.recent-lessons {
+  list-style: none;
+  padding: 0;
+}
+.recent-lessons li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid #cec3bf;
+}
+.recent-lessons li span {
+  color: #5b5454;
+}
+.syllabus-topics {
+  padding-left: 1.5rem;
+}
+.syllabus-topics > li {
+  padding: 1rem;
+  border-bottom: 1px solid #cec3bf;
+}
+.syllabus-topics .actions {
+  flex-wrap: wrap;
+}
+.syllabus-manager select,
+.teacher-workspace input {
+  min-width: 0;
+  max-width: 100%;
+}
+.pupil-teacher {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (max-width: 600px) {
+  .library-filters {
+    grid-template-columns: 1fr;
+  }
+  .teacher-profile > .actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .syllabus-topics > li {
+    padding: 0.6rem 0;
+  }
+}
