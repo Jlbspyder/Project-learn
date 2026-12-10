@@ -1,17 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-const message = (error: unknown) => {
-  if (error instanceof Error || typeof error === 'string') {
-    const text = typeof error === 'string' ? error : error.message
-    if (
-      /failed to fetch|fetch failed|load failed|networkerror|network request failed/i.test(
-        text,
-      )
-    )
-      return "We couldn't connect to Learn. Please try again."
-    return text
-  }
-  return 'Something went wrong. Please try again.'
-}
+import { displayErrorMessage } from '../error-messages'
 export function ErrorMessage({ error }: { error: unknown }) {
   const [notice, setNotice] = useState({ error, visible: true })
   if (notice.error !== error) setNotice({ error, visible: true })
@@ -24,9 +12,9 @@ export function ErrorMessage({ error }: { error: unknown }) {
     return () => window.clearTimeout(timer)
   }, [error])
   return error && (notice.error !== error || notice.visible) ? (
-    <p role="alert" className="error">
-      {message(error)}
-    </p>
+    <div role="alert" className="error">
+      {displayErrorMessage(error)}
+    </div>
   ) : null
 }
 export function Field({

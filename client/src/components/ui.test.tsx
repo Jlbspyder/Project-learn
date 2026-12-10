@@ -34,9 +34,12 @@ it('shows immediate generation feedback without claiming the queued review is sa
   expect(screen.queryByText('Saved successfully.')).not.toBeInTheDocument()
 })
 
-it('dismisses errors after five seconds and restarts the timer for a new error', () => {
+it('hides errors after five seconds without a dismiss button and resets for a new error', () => {
   vi.useFakeTimers()
   const { rerender } = render(<ErrorMessage error="First error" />)
+  expect(
+    screen.queryByRole('button', { name: 'Dismiss error' }),
+  ).not.toBeInTheDocument()
   act(() => vi.advanceTimersByTime(4999))
   expect(screen.getByRole('alert')).toHaveTextContent('First error')
   rerender(<ErrorMessage error="Second error" />)

@@ -215,7 +215,7 @@ test('combined written/upload/recorded sources survive mode changes and recovera
   })
   await page.getByRole('button', { name: 'Save lesson', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(
-    'Your draft and completed uploads are saved',
+    'Some files could not be saved. Please try again.',
   )
   await expect(page.getByLabel('Teaching text')).toHaveValue(
     'Written source retained while switching modes.',

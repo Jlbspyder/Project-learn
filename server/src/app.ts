@@ -6,6 +6,7 @@ import { createClassroomController } from '../controller/classroom.js'
 import { createEnrollmentController } from '../controller/enrollment.js'
 import { createInvitationController } from '../controller/invitation.js'
 import { hash, HttpError } from './http.js'
+import { databaseFailure, validationMessage } from './errors.js'
 import express, {
   type Request,
   type Response,
@@ -266,10 +267,11 @@ export function createApp(
       if (error instanceof z.ZodError)
         return res.status(400).json({
           error: {
-            message: 'Invalid input',
+            message:
+              'Check the highlighted information and correct it before continuing.',
             details: error.issues.map((i) => ({
               field: i.path.join('.'),
-              message: i.message,
+              message: validationMessage(i),
             })),
           },
         })
@@ -277,6 +279,11 @@ export function createApp(
         return res
           .status(error.status)
           .json({ error: { message: error.message } })
+      const database = databaseFailure(error)
+      if (database) {
+        console.error('Database unavailable', database.code)
+        return res.status(503).json({ error: { message: database.message } })
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         ['P2002', 'P2034'].includes(error.code)
@@ -284,25 +291,46 @@ export function createApp(
         return res.status(409).json({
           error: {
             message:
-              'This record already exists or changed. Refresh and try again.',
+              error.code === 'P2002'
+                ? 'An item with these details already exists. Choose the existing item, or use a different name and try again.'
+                : 'Someone else changed this item while you were saving. Copy any unsaved edits, refresh to see the latest version, then try again.',
           },
         })
       if (error instanceof SyntaxError)
-        return res.status(400).json({ error: { message: 'Invalid JSON' } })
+        return res
+          .status(400)
+          .json({
+            error: {
+              message:
+                'Learn could not read the information sent by this page. Copy any unsaved text, refresh the page and try again.',
+            },
+          })
       if (
         typeof error === 'object' &&
         error &&
         'status' in error &&
         error.status === 413
       )
-        return res.status(413).json({ error: { message: 'Request too large' } })
+        return res
+          .status(413)
+          .json({
+            error: {
+              message:
+                'This file or text is too large. Choose a smaller file or shorten the text, then try again.',
+            },
+          })
       console.error(
         'Request failed',
         error instanceof Error ? error.name : 'Unknown error',
       )
       res
         .status(500)
-        .json({ error: { message: 'Something went wrong. Please try again.' } })
+        .json({
+          error: {
+            message:
+              'Learn could not complete this action because of a server problem. Keep any unsaved work and try again shortly. If it continues, tell the person who manages Learn what you were doing.',
+          },
+        })
     },
   )
   return app

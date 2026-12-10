@@ -138,7 +138,7 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
         .getByRole('button', { name: 'Upload selected file' })
         .click()
       await expect(teacher.getByRole('alert')).toContainText(
-        'Temporary upload failure',
+        'An error occurred. Please try again.',
       )
     }
     await teacher.getByRole('button', { name: 'Upload selected file' }).click()

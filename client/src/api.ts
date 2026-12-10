@@ -1,4 +1,9 @@
 import { create } from 'zustand'
+import {
+  displayErrorMessage,
+  generalErrorMessage,
+  requestErrorMessage,
+} from './error-messages'
 
 export type User = {
   id: string
@@ -16,8 +21,8 @@ export const useSession = create<{
 }>((set) => ({ session: null, setSession: (session) => set({ session }) }))
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status: number) {
-    super(message)
+  constructor(message: string, status: number, options?: ErrorOptions) {
+    super(message, options)
     this.status = status
   }
 }
@@ -35,23 +40,21 @@ export async function api<T>(
       ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
     },
     ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+  }).catch((cause) => {
+    throw new ApiError(displayErrorMessage(cause), 0, { cause })
   })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     if (response.status === 401) useSession.getState().setSession(null)
-    const details = body?.error?.details
-      ?.map((d: { field: string; message: string }) => {
-        if (d.field === 'gradeBand')
-          return 'Enter a class level, such as Primary 2, then try again.'
-        return `${d.field}: ${d.message}`
-      })
-      .join('; ')
     throw new ApiError(
-      details || body?.error?.message || 'Request failed. Please try again.',
+      requestErrorMessage(response.status, body),
       response.status,
     )
   }
-  return response.status === 204 ? (undefined as T) : response.json()
+  if (response.status === 204) return undefined as T
+  return response.json().catch((cause) => {
+    throw new ApiError(generalErrorMessage, response.status, { cause })
+  })
 }
 
 export type Classroom = { id: string; name: string; gradeBand: string }

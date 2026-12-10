@@ -10,6 +10,7 @@ import { AudioPlayer } from '../AudioPlayer'
 import { ProcessingWorkspace } from './processing'
 import { fileTitle } from '../../file-title'
 import { allPages } from '../../api'
+import { displayErrorMessage } from '../../error-messages'
 
 type PendingMaterial = { blob: Blob; name: string; durationMs?: number }
 const primaryGrade = (value: string) =>
@@ -506,7 +507,7 @@ export function LessonWorkflow() {
                   }
                 } catch (cause) {
                   throw new Error(
-                    `Your draft and completed uploads are saved. Choose Save lesson to retry the remaining files. ${cause instanceof Error ? cause.message : ''}`,
+                    'Some files could not be saved. Please try again.',
                     { cause },
                   )
                 }
@@ -667,7 +668,7 @@ export function LessonWorkflow() {
                       </p>
                       <details>
                         <summary>What happened?</summary>
-                        <p>{job.error}</p>
+                        <p>{displayErrorMessage(job.error)}</p>
                       </details>
                       <button
                         disabled={busy || pending || job.attempts >= 3}

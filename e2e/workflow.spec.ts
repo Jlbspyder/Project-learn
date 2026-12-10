@@ -175,7 +175,7 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     .getByRole('button', { name: 'Publish to classroom', exact: true })
     .click()
   await expect(page.getByRole('alert').first()).toContainText(
-    'Temporary connection problem',
+    'An error occurred. Please try again.',
   )
   await page
     .getByRole('button', { name: 'Publish to classroom', exact: true })

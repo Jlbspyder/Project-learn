@@ -144,7 +144,9 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
   await teacher.getByRole('button', { name: 'Remove browser-pupil' }).click()
   await expect(teacher.getByText('No pupils enrolled yet.')).toBeVisible()
   await pupil.reload()
-  await expect(pupil.getByRole('alert')).toContainText('Classroom not found')
+  await expect(pupil.getByRole('alert')).toContainText(
+    'This item is unavailable.',
+  )
   await pupil.getByRole('button', { name: 'Open navigation' }).click()
   await pupil.getByRole('button', { name: 'Open account menu' }).click()
   await pupil.getByRole('button', { name: 'Sign out' }).click()
@@ -152,7 +154,9 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
     pupil.getByRole('heading', { name: /Make every lesson/ }),
   ).toBeVisible()
   await pupil.goto(classroomUrl.replace('/teacher/', '/pupil/'))
-  await expect(pupil.getByRole('alert')).toContainText('Classroom not found')
+  await expect(pupil.getByRole('alert')).toContainText(
+    'This item is unavailable.',
+  )
   await teacherContext.close()
   await pupilContext.close()
 })
