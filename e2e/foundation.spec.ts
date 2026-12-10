@@ -12,7 +12,7 @@ async function register(page: Page, email: string, role: string) {
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {
-      name: role === 'TEACHER' ? 'Teaching dashboard' : 'Learning dashboard',
+      name: role === 'TEACHER' ? email.split('@')[0] : 'Learning dashboard',
     }),
   ).toBeVisible()
 }
@@ -106,6 +106,10 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
   )
     await teacher.getByRole('button', { name: 'Open navigation' }).click()
   await teacher.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await teacher
+    .getByRole('navigation', { name: 'Teaching workspace' })
+    .getByRole('link', { name: 'Classes', exact: true })
+    .click()
   await teacher.getByLabel('Classroom name').fill('Browser classroom')
   await teacher.getByLabel('Grade / age band').fill('Demo ages 10–12')
   await teacher.getByRole('button', { name: 'Create classroom' }).click()

@@ -44,7 +44,7 @@ test('teacher prepares private sources, reviews a manual question and freezes a 
   await expect(
     page.getByText('Lesson materials: Ready to review', { exact: true }),
   ).toBeVisible({ timeout: 15000 })
-  await expect(page.getByText(/Live AI is not configured/)).toBeVisible()
+  await expect(page.getByText(/Live preparation is unavailable/)).toBeVisible()
   await page
     .getByRole('button', { name: 'Questions & answers', exact: true })
     .click()

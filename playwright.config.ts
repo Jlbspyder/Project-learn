@@ -20,7 +20,7 @@ export default defineConfig({
       command: 'node node_modules/tsx/dist/cli.mjs scripts/e2e-server.ts',
       url: 'http://127.0.0.1:3002/api/auth/me',
       timeout: 180_000,
-      reuseExistingServer: false,
+      reuseExistingServer: process.env.E2E_REUSE_SERVERS === 'true',
     },
     {
       command:
@@ -28,7 +28,7 @@ export default defineConfig({
       env: { API_TARGET: 'http://127.0.0.1:3002' },
       url: 'http://localhost:5174',
       timeout: 30_000,
-      reuseExistingServer: false,
+      reuseExistingServer: process.env.E2E_REUSE_SERVERS === 'true',
     },
   ],
 })

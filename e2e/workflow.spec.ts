@@ -27,6 +27,10 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
   await page.getByLabel('Password').fill('Workflow-demo-password')
   await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Teaching workspace' })
+    .getByRole('link', { name: 'Classes', exact: true })
+    .click()
   await page.getByLabel('Classroom name').fill('Primary 2 Blue')
   await page.getByLabel('Grade / age band').fill('Primary 2')
   await page
@@ -58,14 +62,14 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     .click()
   await page.getByRole('link', { name: 'Create lesson', exact: true }).click()
   await expect(
-    page.getByRole('combobox', { name: 'Classroom', exact: true }),
-  ).toHaveValue(classroomId)
+    page.getByRole('combobox', { name: 'Class level', exact: true }),
+  ).toHaveValue('Primary 2')
   await page.getByLabel('Subject name', { exact: true }).fill('Mathematics')
   await page.getByLabel('Lesson title').fill('Sharing quarters')
   // Unsaved form details survive a refresh in this authenticated browser tab.
   await page.reload()
   await expect(page.getByLabel('Lesson title')).toHaveValue('Sharing quarters')
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Save lesson', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Record or upload' }),
   ).toBeVisible()
@@ -291,7 +295,7 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
   ).toHaveAttribute('aria-current', 'page')
   await expect(monitoring.getByLabel('Existing pupil email')).toBeHidden()
   await expect(
-    monitoring.getByText('Grade / age band: Primary 2', { exact: true }),
+    monitoring.getByText('Age band: Primary 2', { exact: true }),
   ).toBeVisible()
   await tabs.getByRole('link', { name: 'Lessons', exact: true }).click()
   await expect(
@@ -444,10 +448,10 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
   // Returning teacher: the existing classroom, subject and enrollment are reused.
   await page.getByRole('link', { name: 'Create lesson', exact: true }).click()
   await expect(
-    page.getByRole('combobox', { name: 'Classroom', exact: true }),
-  ).toHaveValue(second.id)
+    page.getByRole('combobox', { name: 'Class level', exact: true }),
+  ).toHaveValue('Primary 2')
   await page.getByLabel('Lesson title').fill('Another quarters lesson')
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Save lesson', exact: true }).click()
   await page.getByLabel('Upload a file', { exact: true }).setInputFiles({
     name: 'More notes.txt',
     mimeType: 'text/plain',

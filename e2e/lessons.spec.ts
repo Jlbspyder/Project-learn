@@ -10,7 +10,7 @@ async function register(page: Page, email: string, role: string) {
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {
-      name: role === 'TEACHER' ? 'Teaching dashboard' : 'Learning dashboard',
+      name: role === 'TEACHER' ? email.split('@')[0] : 'Learning dashboard',
     }),
   ).toBeVisible()
 }
@@ -97,8 +97,8 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
       .getByRole('heading', { name: 'Lesson details', exact: true })
       .locator('..')
     await createForm
-      .getByRole('combobox', { name: 'Classroom', exact: true })
-      .selectOption(classroom.id)
+      .getByRole('combobox', { name: 'Class level', exact: true })
+      .selectOption('Primary 2')
     await createForm
       .getByRole('combobox', { name: 'Subject', exact: true })
       .selectOption({ label: name })
@@ -107,7 +107,7 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
     await expect(createForm.getByLabel('Lesson notes')).toHaveCount(0)
     await expect(createForm.getByLabel('Teacher instructions')).toHaveCount(0)
     await createForm
-      .getByRole('button', { name: 'Continue', exact: true })
+      .getByRole('button', { name: 'Save lesson', exact: true })
       .click()
     await expect(
       teacher.getByRole('heading', { name: `${name} recording lesson` }),

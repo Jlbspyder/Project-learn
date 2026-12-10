@@ -194,7 +194,7 @@ it('keeps classroom functions in their tabs and supports a direct Progress deep 
     'aria-current',
     'page',
   )
-  expect(screen.getByText('Grade / age band: 3')).toBeVisible()
+  expect(screen.getByText('Age band: 3')).toBeVisible()
   expect(screen.getByLabelText('Existing pupil email')).not.toBeVisible()
   fireEvent.click(within(tabs).getByRole('link', { name: 'Pupils' }))
   expect(
