@@ -1,5 +1,6 @@
 import { createAuthController } from '../controller/auth.js'
 import { createDashboardController } from '../controller/dashboard.js'
+import { createSyllabusController } from '../controller/syllabus.js'
 import { createSubjectController } from '../controller/subject.js'
 import { createClassroomController } from '../controller/classroom.js'
 import { createEnrollmentController } from '../controller/enrollment.js'
@@ -151,6 +152,12 @@ export function createApp(
   })
   app.post('/api/auth/logout', authController.logout)
   app.get('/api/dashboard', dashboardController.dashboard)
+  app.patch('/api/profile', dashboardController.profile)
+  const syllabus = createSyllabusController()
+  app.get('/api/syllabuses', syllabus.list)
+  app.post('/api/syllabuses', syllabus.create)
+  app.patch('/api/syllabuses/:id', syllabus.update)
+  app.delete('/api/syllabuses/:id', syllabus.remove)
   app.get('/api/subjects', subjectController.listSubjects)
   app.post('/api/subjects', subjectController.createSubject)
   app.get('/api/subjects/:id', subjectController.getSubject)

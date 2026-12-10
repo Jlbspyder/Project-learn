@@ -18,23 +18,39 @@ enum Status {
 }
 
 model User {
-  id           String       @id @default(auto()) @map("_id") @db.ObjectId
-  role         Role
-  displayName  String
-  email        String       @unique
-  passwordHash String
-  isGuest      Boolean      @default(false)
-  status       Status       @default(ACTIVE)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  sessions     Session[]
-  classrooms   Classroom[]
-  subjects     Subject[]
-  enrollments  Enrollment[]
-  auditEvents  AuditEvent[]
-  lessons      Lesson[]
-  assets       Asset[]
-  progress     Progress[]
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  role             Role
+  displayName      String
+  designation      String?
+  teachingSubjects String?
+  email            String       @unique
+  passwordHash     String
+  isGuest          Boolean      @default(false)
+  status           Status       @default(ACTIVE)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  sessions         Session[]
+  classrooms       Classroom[]
+  subjects         Subject[]
+  enrollments      Enrollment[]
+  auditEvents      AuditEvent[]
+  lessons          Lesson[]
+  assets           Asset[]
+  progress         Progress[]
+}
+
+// Optional planning only. Removing a topic never removes its linked lessons.
+model Syllabus {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  teacherId String   @db.ObjectId
+  subjectId String   @db.ObjectId
+  gradeBand String
+  topics    Json     @default("[]")
+  revision  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([teacherId, subjectId, gradeBand])
 }
 
 model Session {

@@ -12,6 +12,8 @@ export const publicUser = (u: User) => ({
   id: u.id,
   role: u.role,
   displayName: u.displayName,
+  designation: u.designation ?? '',
+  teachingSubjects: u.teachingSubjects ?? '',
   email: u.email,
 })
 export const id = z.string().regex(/^[a-f\d]{24}$/, 'Invalid ID')

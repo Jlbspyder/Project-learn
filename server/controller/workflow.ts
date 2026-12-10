@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { db } from '../model/db.js'
 import { ownLesson } from './lesson.js'
+import { assertGradeCompatibility } from './syllabus.js'
 import { ownClassroom, fail, id, audit } from '../src/http.js'
 import {
   instructionsVersion,
@@ -66,9 +67,8 @@ export function createWorkflowController() {
       const { revision } = z
         .object({ revision: z.number().int().positive() })
         .parse(req.body)
-      if (!lesson.workflowClassroomId)
-        fail(400, 'Choose a classroom and save your lesson first.')
-      await ownClassroom(res, lesson.workflowClassroomId)
+      if (lesson.workflowClassroomId)
+        await ownClassroom(res, lesson.workflowClassroomId)
       if (!lesson.notes.trim() && !lesson.draftAssetIds.length)
         fail(
           400,
@@ -233,7 +233,7 @@ export function createWorkflowController() {
           reuse: z.boolean().default(false),
         })
         .parse(req.body)
-      await ownClassroom(res, input.classroomId)
+      const classroom = await ownClassroom(res, input.classroomId)
       const record =
         (await db.lessonKnowledge.findFirst({
           where: {
@@ -245,6 +245,7 @@ export function createWorkflowController() {
       const version = await db.lessonVersion.findUniqueOrThrow({
         where: { id: record.lessonVersionId },
       })
+      assertGradeCompatibility(version.gradeBand, classroom.gradeBand)
       if (input.reuse && record.status !== 'APPROVED')
         fail(
           400,
