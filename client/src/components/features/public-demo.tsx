@@ -84,6 +84,13 @@ export function PublicDemo() {
         are checked in your browser; nothing here sends an AI request or
         publishes real classroom work.
       </p>
+      {teacher && (
+        <p>
+          <a className="primary-link" href="/teacher">
+            Open teacher profile
+          </a>
+        </p>
+      )}
       <nav aria-label="Demonstration role">
         <Link to="/demo/teacher">Teacher preview</Link>
         <Link to="/demo/pupil">Student preview</Link>
