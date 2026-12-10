@@ -79,6 +79,7 @@ export function ActionForm({
   const [success, setSuccess] = useState('')
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || disabled) return
     const data = new FormData(event.currentTarget)
     setBusy(true)
     setError(null)

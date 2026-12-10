@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useSession, type Classroom, type Subject } from '../../api'
@@ -9,6 +9,11 @@ import { Recorder } from '../Recorder'
 import { AudioPlayer } from '../AudioPlayer'
 import { ProcessingWorkspace } from './processing'
 import { fileTitle } from '../../file-title'
+import { allPages } from '../../api'
+
+type PendingMaterial = { blob: Blob; name: string; durationMs?: number }
+const primaryGrade = (value: string) =>
+  value.trim().replace(/^(?:primary\s*|p\s*)([1-6])$/i, 'Primary $1')
 
 function Details({
   lesson,
@@ -16,6 +21,8 @@ function Details({
   subjects,
   classroomId,
   initialSubjectId,
+  initialGrade,
+  initialTitle,
   save,
 }: {
   lesson?: Lesson
@@ -23,24 +30,38 @@ function Details({
   subjects: Subject[]
   classroomId: string
   initialSubjectId: string
-  save: (fields: DetailsFields) => Promise<void>
+  initialGrade: string
+  initialTitle: string
+  save: (fields: DetailsFields, materials: PendingMaterial[]) => Promise<void>
 }) {
+  const [materials, setMaterials] = useState<PendingMaterial[]>([])
+  const [mode, setMode] = useState('write')
+  const [recordingPending, setRecordingPending] = useState(false)
+  useEffect(() => {
+    if (!materials.length) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [materials])
   const userId = useSession((state) => state.session?.user.id)
   const storageKey = `learn:unsaved:${userId}:${lesson?.id ?? `new:${classroomId}`}`
   const [fields, setFields] = useState<DetailsFields>(() => {
-    const selected =
-      lesson?.workflowClassroomId ??
-      (classroomId || (classrooms.length === 1 ? classrooms[0].id : ''))
+    const selected = lesson?.workflowClassroomId ?? classroomId
     const initial = {
       classroomId: selected,
       subjectId:
         lesson?.subjectId ?? (initialSubjectId || subjects[0]?.id || ''),
       newSubject: '',
-      title: lesson?.title ?? '',
+      title: lesson?.title ?? initialTitle,
       gradeBand:
         lesson?.gradeBand ??
-        classrooms.find((c) => c.id === selected)?.gradeBand ??
-        '',
+        (initialGrade ||
+          primaryGrade(
+            classrooms.find((c) => c.id === selected)?.gradeBand ?? '',
+          )),
       description: lesson?.description ?? '',
       notes: lesson?.notes ?? '',
     }
@@ -65,48 +86,32 @@ function Details({
   }
   return (
     <ActionForm
-      label={lesson ? 'Save details' : 'Continue'}
+      label={lesson ? 'Save details' : 'Save lesson'}
       successMessage={lesson ? 'Draft saved.' : ''}
       submit={async () => {
+        if (materials.length > 30)
+          throw new Error(
+            'Choose up to 30 files or recordings for one lesson. Remove extra materials, then save again.',
+          )
+        if (recordingPending)
+          throw new Error(
+            'Stop and save your recording, or discard it, before saving the lesson.',
+          )
         const gradeBand =
           fields.gradeBand.trim() ||
-          classrooms.find((c) => c.id === fields.classroomId)?.gradeBand.trim() ||
+          classrooms
+            .find((c) => c.id === fields.classroomId)
+            ?.gradeBand.trim() ||
           ''
         if (!gradeBand) {
-          throw new Error('Enter a class level, such as Primary 2, then try again.')
+          throw new Error(
+            'Enter a class level, such as Primary 2, then try again.',
+          )
         }
-        await save({ ...fields, gradeBand })
+        await save({ ...fields, gradeBand }, materials)
         sessionStorage.removeItem(storageKey)
       }}
     >
-      <label>
-        Classroom
-        <select
-          required
-          value={fields.classroomId}
-          onChange={(e) =>
-            change({
-              classroomId: e.target.value,
-              gradeBand:
-                classrooms.find((c) => c.id === e.target.value)?.gradeBand ??
-                '',
-            })
-          }
-        >
-          <option value="">Choose a classroom</option>
-          {classrooms.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!classrooms.length && (
-        <p>
-          <Link to="/teacher">Create your first classroom</Link>. Your lesson
-          details will be kept in this browser tab.
-        </p>
-      )}
       <label>
         Subject
         <select
@@ -143,12 +148,102 @@ function Details({
       </label>
       <label>
         Class level
-        <input
+        <select
           required
-          maxLength={120}
-          placeholder="For example, Primary 2"
           value={fields.gradeBand}
           onChange={(e) => change({ gradeBand: e.target.value })}
+        >
+          <option value="">Choose a class level</option>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n}>Primary {n}</option>
+          ))}
+          {fields.gradeBand && !/^Primary [1-6]$/.test(fields.gradeBand) && (
+            <option>{fields.gradeBand}</option>
+          )}
+        </select>
+      </label>
+      {!lesson && (
+        <>
+          <h3>Add material</h3>
+          <div className="actions" aria-label="Material options">
+            {['upload', 'write', 'record'].map((key) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={mode === key}
+                onClick={() => setMode(key)}
+              >
+                {key === 'upload'
+                  ? 'Upload material'
+                  : key === 'write'
+                    ? 'Write lesson'
+                    : 'Record audio'}
+              </button>
+            ))}
+          </div>
+          <div hidden={mode !== 'upload'}>
+            <label>
+              Upload material
+              <input
+                type="file"
+                multiple
+                accept="audio/*,.m4a,.mp3,.wav,.ogg,.webm,.pdf,.doc,.docx,.png,.jpg,.jpeg,.txt"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? [])
+                  setMaterials((current) => [
+                    ...current,
+                    ...files.map((file) => ({
+                      blob: file,
+                      name: file.name,
+                    })),
+                  ])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+          </div>
+          <div hidden={mode !== 'record'}>
+            <Recorder
+              busy={false}
+              onPendingChange={setRecordingPending}
+              upload={async (blob, name, durationMs) => {
+                setMaterials((current) => [
+                  ...current,
+                  { blob, name, durationMs },
+                ])
+              }}
+            />
+          </div>
+          <p className="muted">
+            Combine written material, uploads and recordings. Selected files and
+            recordings need Save lesson; they cannot survive a refresh.
+          </p>
+          <ul>
+            {materials.map((material, index) => (
+              <li key={index}>
+                {material.name}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMaterials((current) =>
+                      current.filter((_, i) => i !== index),
+                    )
+                  }
+                >
+                  Remove {material.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <label hidden={!lesson && mode !== 'write'}>
+        Teaching text
+        <textarea
+          maxLength={50000}
+          rows={6}
+          value={fields.notes}
+          onChange={(e) => change({ notes: e.target.value })}
         />
       </label>
       <details>
@@ -159,14 +254,6 @@ function Details({
             maxLength={4000}
             value={fields.description}
             onChange={(e) => change({ description: e.target.value })}
-          />
-        </label>
-        <label>
-          Teaching text
-          <textarea
-            maxLength={50000}
-            value={fields.notes}
-            onChange={(e) => change({ notes: e.target.value })}
           />
         </label>
       </details>
@@ -184,8 +271,12 @@ type DetailsFields = {
 }
 
 export function LessonWorkflow() {
+  const draftId = useRef<string | null>(null)
+  const uploaded = useRef(new Set<Blob>())
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
+  const userId = useSession((state) => state.session?.user.id)
+  const draftKey = `learn:unsaved:${userId}:new:${params.get('classroom') ?? ''}:saved-id`
   const navigate = useNavigate(),
     cache = useQueryClient()
   const [busy, setBusy] = useState(false),
@@ -200,11 +291,11 @@ export function LessonWorkflow() {
   })
   const classrooms = useQuery({
     queryKey: ['classrooms', 'select'],
-    queryFn: () => api<Classroom[]>('/classrooms'),
+    queryFn: () => allPages<Classroom>('/classrooms'),
   })
   const subjects = useQuery({
     queryKey: ['subjects', 'select'],
-    queryFn: () => api<Subject[]>('/subjects'),
+    queryFn: () => allPages<Subject>('/subjects'),
   })
   const workspace = useQuery({
     queryKey: ['processing', id],
@@ -219,13 +310,12 @@ export function LessonWorkflow() {
   })
   const value = lesson.data,
     work = workspace.data
+  const targetClassroom = shareClassroom || value?.workflowClassroomId || ''
   const published = useQuery({
-    queryKey: ['assignments', 'workflow', value?.workflowClassroomId],
+    queryKey: ['assignments', 'workflow', targetClassroom],
     queryFn: () =>
-      api<Assignment[]>(
-        `/assignments?classroomId=${value!.workflowClassroomId}`,
-      ),
-    enabled: !!value?.workflowClassroomId,
+      allPages<Assignment>(`/assignments?classroomId=${targetClassroom}`),
+    enabled: !!targetClassroom,
   })
   const versionId = value?.preparedVersionId ?? work?.versions[0]?.id
   const knowledge = work?.knowledge.find((k) => k.lessonVersionId === versionId)
@@ -293,25 +383,28 @@ export function LessonWorkflow() {
       </Link>
       <h1>{value?.title ?? 'Create a lesson'}</h1>
       <p>
-        Record or upload, review your lesson, then share it with your classroom.
+        Write, upload or record a lesson. Save it in your library, then prepare,
+        review and share it when you are ready.
       </p>
-      <nav className="workflow-steps" aria-label="Lesson steps">
-        {[
-          ['details', '1. Lesson'],
-          ['materials', '2. Materials'],
-          ['review', '3. Review'],
-          ['publish', '4. Publish'],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            disabled={!id || busy}
-            aria-current={step === key ? 'step' : undefined}
-            onClick={() => go(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+      {id && (
+        <nav className="workflow-steps" aria-label="Lesson steps">
+          {[
+            ['details', '1. Lesson'],
+            ['materials', '2. Materials'],
+            ['review', '3. Review'],
+            ['publish', '4. Publish'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              disabled={!id || busy}
+              aria-current={step === key ? 'step' : undefined}
+              onClick={() => go(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       <ErrorMessage
         error={
           error ||
@@ -329,7 +422,7 @@ export function LessonWorkflow() {
           Try again
         </button>
       )}
-      {busy && (
+      {(busy || percent !== null) && (
         <p role="status">
           {percent !== null ? `Saving file: ${percent}%` : 'Saving your work…'}
         </p>
@@ -350,7 +443,9 @@ export function LessonWorkflow() {
               subjects={subjects.data}
               classroomId={params.get('classroom') ?? ''}
               initialSubjectId={params.get('subject') ?? ''}
-              save={async (fields) => {
+              initialGrade={params.get('grade') ?? ''}
+              initialTitle={params.get('title') ?? ''}
+              save={async (fields, materials) => {
                 let subjectId =
                   fields.subjectId ||
                   subjects.data?.find(
@@ -368,18 +463,93 @@ export function LessonWorkflow() {
                   subjectId,
                   title: fields.title,
                   gradeBand: fields.gradeBand,
-                  workflowClassroomId: fields.classroomId,
+                  workflowClassroomId: fields.classroomId || null,
                   description: fields.description,
                   notes: fields.notes,
                   objectives: value?.objectives ?? [],
                   tutoringInstructions: value?.tutoringInstructions ?? '',
                   manualQuestions: value?.manualQuestions ?? [],
                 }
+                const existingId =
+                  id || draftId.current || sessionStorage.getItem(draftKey)
+                const current = id
+                  ? value
+                  : existingId
+                    ? await api<Lesson>(`/lessons/${existingId}`)
+                    : null
                 const saved = await api<Lesson>(
-                  id ? `/lessons/${id}` : '/lessons',
-                  id ? 'PATCH' : 'POST',
-                  { ...body, ...(value ? { revision: value.revision } : {}) },
+                  existingId ? `/lessons/${existingId}` : '/lessons',
+                  existingId ? 'PATCH' : 'POST',
+                  {
+                    ...body,
+                    ...(current ? { revision: current.revision } : {}),
+                  },
                 )
+                draftId.current = saved.id
+                sessionStorage.setItem(draftKey, saved.id)
+                try {
+                  for (const material of materials) {
+                    if (uploaded.current.has(material.blob)) continue
+                    setPercent(0)
+                    try {
+                      await uploadAsset(
+                        saved.id,
+                        material.blob,
+                        material.name,
+                        material.durationMs,
+                        setPercent,
+                      )
+                      uploaded.current.add(material.blob)
+                    } finally {
+                      setPercent(null)
+                    }
+                  }
+                } catch (cause) {
+                  throw new Error(
+                    `Your draft and completed uploads are saved. Choose Save lesson to retry the remaining files. ${cause instanceof Error ? cause.message : ''}`,
+                    { cause },
+                  )
+                }
+                if (params.get('syllabus') && params.get('topic')) {
+                  const syllabuses = await api<
+                    {
+                      id: string
+                      revision: number
+                      topics: {
+                        id: string
+                        title: string
+                        lessonIds: string[]
+                      }[]
+                    }[]
+                  >('/syllabuses')
+                  const syllabus = syllabuses.find(
+                    (s) => s.id === params.get('syllabus'),
+                  )
+                  if (
+                    !syllabus ||
+                    !syllabus.topics.some(
+                      (topic) => topic.id === params.get('topic'),
+                    )
+                  )
+                    throw new Error(
+                      'Your lesson was saved. The syllabus is unavailable; open Materials to attach it later.',
+                    )
+                  await api(`/syllabuses/${syllabus.id}`, 'PATCH', {
+                    revision: syllabus.revision,
+                    topics: syllabus.topics.map((t) =>
+                      t.id === params.get('topic')
+                        ? {
+                            ...t,
+                            lessonIds: [...new Set([...t.lessonIds, saved.id])],
+                          }
+                        : t,
+                    ),
+                  })
+                }
+                await cache.invalidateQueries({ queryKey: ['lessons'] })
+                await cache.invalidateQueries({ queryKey: ['dashboard'] })
+                await cache.invalidateQueries({ queryKey: ['syllabuses'] })
+                sessionStorage.removeItem(draftKey)
                 if (!id)
                   navigate(`/teacher/lessons/${saved.id}/edit?step=materials`, {
                     replace: true,
@@ -566,9 +736,7 @@ export function LessonWorkflow() {
                       This lesson is published. Enrolled pupils can start
                       learning.
                     </p>
-                    <Link
-                      to={`/teacher/classrooms/${value.workflowClassroomId}`}
-                    >
+                    <Link to={`/teacher/classrooms/${targetClassroom}`}>
                       View classroom
                     </Link>
                     <p>
@@ -582,24 +750,43 @@ export function LessonWorkflow() {
                   !!knowledge.content.summary.length && (
                     <ActionForm
                       label="Publish to classroom"
-                      disabled={busy || pending || !value.workflowClassroomId}
+                      disabled={busy || pending}
                       successMessage="Published! Enrolled pupils can find this lesson on their dashboard."
                       submit={async (data) => {
                         await action(`/lessons/${id}/workflow/publish`, {
                           knowledgeId: knowledge.id,
                           revision: knowledge.revision,
-                          classroomId: value.workflowClassroomId,
+                          classroomId: targetClassroom,
                           reviewed: true,
                           acknowledgeWarnings: data.get('warnings') === 'on',
                         })
                       }}
                     >
                       <fieldset disabled={busy || pending}>
-                        <p>
-                          {classrooms.data.find(
-                            (c) => c.id === value.workflowClassroomId,
-                          )?.name ?? 'Choose a classroom in Lesson details'}
-                        </p>
+                        <label>
+                          Classroom
+                          <select
+                            required
+                            value={targetClassroom}
+                            onChange={(e) => setShareClassroom(e.target.value)}
+                          >
+                            <option value="">Choose a classroom</option>
+                            {classrooms.data.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} · {c.gradeBand}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {!classrooms.data.length && (
+                          <p>
+                            <Link to="/teacher?tab=classes">
+                              Create a classroom
+                            </Link>{' '}
+                            when you are ready to share. Your lesson stays in
+                            your library.
+                          </p>
+                        )}
                         <p>
                           Publishing approves your saved lesson content and
                           remaining draft questions and answers, keeps rejected
