@@ -20,7 +20,7 @@ Learn's AI tutor guides students through concepts, corrects misconceptions and o
 
 ## Links
 
-Live Site URL: [https://project-learn-wvyh.onrender.com/] (https://project-learn-wvyh.onrender.com/)
+Live Site URL: (https://project-learn-wvyh.onrender.com/) [https://project-learn-wvyh.onrender.com/]
 
 ## Tech Stack
 
