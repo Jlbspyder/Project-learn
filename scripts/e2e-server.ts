@@ -40,6 +40,8 @@ const { workflowFixtureProvider } =
   await import('../server/tests/workflow-fixture.js')
 const stopWorker = await startProcessingWorker(workflowFixtureProvider)
 const app = createApp({
+  avatarGenerator: async () =>
+    (await import('../server/tests/avatar-fixture.js')).avatarFixture(),
   tutorProvider: tutorFixtureProvider,
   requestLimit: 10000,
 })

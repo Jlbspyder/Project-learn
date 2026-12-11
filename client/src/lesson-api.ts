@@ -37,7 +37,10 @@ export type Assignment = {
   id: string
   lessonVersionId?: string
   classroomId: string
-  classroom: { name: string; teacher?: { displayName: string } }
+  classroom: {
+    name: string
+    teacher?: { displayName: string; avatarUrl?: string | null }
+  }
   dueAt: string | null
   progress: ListeningProgress[]
   lessonVersion: {
@@ -82,7 +85,7 @@ export type ListeningProgress = {
 }
 export type AssignedLesson = {
   id: string
-  teacher?: { displayName: string }
+  teacher?: { displayName: string; avatarUrl?: string | null }
   classroomName: string
   dueAt: string | null
   lessonVersion: Pick<

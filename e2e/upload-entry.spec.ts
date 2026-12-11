@@ -7,7 +7,6 @@ async function register(page: Page) {
     .getByLabel('Email', { exact: true })
     .fill(`${crypto.randomUUID()}@library.test`)
   await page.getByLabel('Password').fill('Library-test-password!')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Library teacher', exact: true }),
@@ -37,7 +36,7 @@ test('teacher creates a subject and private written lesson without classrooms, e
   await expect(page.getByText('0 classrooms', { exact: true })).toBeVisible()
   await expect(page.getByText('0 lessons', { exact: true })).toBeVisible()
   await screenshot(page, 'home')
-  await page.getByRole('button', { name: 'Edit profile', exact: true }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page
     .getByLabel('Designation', { exact: true })
     .fill('Primary school teacher')
@@ -46,7 +45,9 @@ test('teacher creates a subject and private written lesson without classrooms, e
   await expect(
     page.getByText('Primary school teacher', { exact: true }),
   ).toBeVisible()
-  await page.getByRole('link', { name: 'New lesson', exact: true }).click()
+  await page
+    .getByRole('link', { name: 'Create your first lesson', exact: true })
+    .click()
   await expect(page.getByLabel('Classroom', { exact: true })).toHaveCount(0)
   await page.getByLabel('Subject name', { exact: true }).fill('Basic Science')
   await page.getByLabel('Lesson title').fill('Parts of a plant')
@@ -93,7 +94,8 @@ test('teacher creates a subject and private written lesson without classrooms, e
     page.getByRole('link', { name: 'Parts of a plant', exact: true }),
   ).toBeVisible()
   await screenshot(page, 'library')
-  await page.getByRole('button', { name: 'Syllabus', exact: true }).click()
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await page.getByRole('link', { name: 'Plan a syllabus', exact: true }).click()
   await page.getByText('Create syllabus', { exact: true }).first().click()
   await page
     .getByRole('combobox', { name: 'Subject', exact: true })
@@ -166,7 +168,9 @@ test('combined written/upload/recorded sources survive mode changes and recovera
   test.setTimeout(90000)
   await context.grantPermissions(['microphone'])
   await register(page)
-  await page.getByRole('link', { name: 'New lesson', exact: true }).click()
+  await page
+    .getByRole('link', { name: 'Create your first lesson', exact: true })
+    .click()
   await page.getByLabel('Subject name', { exact: true }).fill('Science')
   await page.getByLabel('Lesson title').fill('Combined material')
   await page

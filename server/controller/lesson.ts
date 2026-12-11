@@ -18,6 +18,7 @@ import {
   audit,
   ownClassroom,
   HttpError,
+  avatarUrl,
 } from '../src/http.js'
 import {
   putObject,
@@ -413,7 +414,14 @@ export function createLessonController() {
             select: {
               name: true,
               teacherId: true,
-              teacher: { select: { displayName: true } },
+              teacher: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  avatarKind: true,
+                  avatarRevision: true,
+                },
+              },
             },
           },
           progress: {
@@ -509,6 +517,13 @@ export function createLessonController() {
             )
           return {
             ...assignment,
+            classroom: {
+              ...assignment.classroom,
+              teacher: {
+                displayName: assignment.classroom.teacher.displayName,
+                avatarUrl: avatarUrl(assignment.classroom.teacher),
+              },
+            },
             learningState: listened
               ? 'LISTENED'
               : assignment.progress.length || resume
@@ -541,10 +556,21 @@ export function createLessonController() {
       res.json({
         id: assignment.id,
         classroomName: assignment.classroom.name,
-        teacher: await db.user.findUnique({
-          where: { id: assignment.classroom.teacherId },
-          select: { displayName: true },
-        }),
+        teacher: await db.user
+          .findUnique({
+            where: { id: assignment.classroom.teacherId },
+            select: {
+              id: true,
+              displayName: true,
+              avatarKind: true,
+              avatarRevision: true,
+            },
+          })
+          .then((user) =>
+            user
+              ? { displayName: user.displayName, avatarUrl: avatarUrl(user) }
+              : null,
+          ),
         dueAt: assignment.dueAt,
         lessonVersion: { ...version, manualQuestions: questions },
         assets: assets.map(publicAsset),

@@ -54,6 +54,7 @@ export function ActionForm({
   busyLabel = 'Saving…',
   successMessage = 'Saved successfully.',
   disabled = false,
+  submitDisabled = false,
 }: {
   children: ReactNode
   submit: (data: FormData) => Promise<void>
@@ -61,13 +62,14 @@ export function ActionForm({
   busyLabel?: string
   successMessage?: string
   disabled?: boolean
+  submitDisabled?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [success, setSuccess] = useState('')
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy || disabled) return
+    if (busy || disabled || submitDisabled) return
     const data = new FormData(event.currentTarget)
     setBusy(true)
     setError(null)
@@ -85,7 +87,9 @@ export function ActionForm({
     <form onSubmit={handle}>
       <fieldset disabled={busy || disabled}>
         {children}
-        <button type="submit">{busy ? busyLabel : label}</button>
+        <button type="submit" disabled={submitDisabled}>
+          {busy ? busyLabel : label}
+        </button>
       </fieldset>
       <ErrorMessage error={error} />
       <p role="status">{success}</p>

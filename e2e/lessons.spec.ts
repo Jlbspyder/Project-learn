@@ -6,7 +6,6 @@ async function register(page: Page, email: string, role: string) {
   await page.getByLabel('Account', { exact: true }).selectOption(role)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password').fill('Browser-lesson-password!')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {
@@ -235,6 +234,25 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
       .getByRole('link', { name: `${name} recording lesson`, exact: true })
       .click()
     const audio = pupil.getByLabel(`Play ${name}.wav`, { exact: true })
+    await expect(
+      pupil.getByRole('heading', { name: 'About this lesson', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      pupil.getByRole('heading', { name: 'Listen & learn', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      pupil.getByRole('heading', {
+        name: 'Lesson notes & materials',
+        exact: true,
+      }),
+    ).toHaveCount(0)
+    const material = await pupil
+      .getByRole('region', { name: 'Lesson material', exact: true })
+      .boundingBox()
+    const explore = await pupil
+      .getByRole('heading', { name: 'Explore this lesson', exact: true })
+      .boundingBox()
+    expect(material!.y + material!.height).toBeLessThan(explore!.y)
     await expect
       .poll(() =>
         audio.evaluate((element: HTMLAudioElement) => element.readyState),

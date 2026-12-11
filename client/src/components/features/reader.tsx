@@ -25,7 +25,7 @@ export function LessonReader() {
       )}
       {value && (
         <>
-          <h1>
+          <h1 className="teacher-lesson-title">
             <mark>{value.title}</mark>
           </h1>
           <p>
@@ -40,31 +40,29 @@ export function LessonReader() {
               Process & review lesson
             </Link>
           </p>
-          <section className="card">
-            <h2>Read & view materials</h2>
-            {value.assets.filter((a) => a.kind === 'MATERIAL').length === 0 && (
-              <p>
-                No supporting files yet. Add materials in the lesson editor.
-              </p>
-            )}
-            <ul>
-              {value.assets
-                .filter((a) => a.kind === 'MATERIAL')
-                .map((asset) => (
-                  <li key={asset.id}>
-                    <Link
-                      className="primary-link"
-                      to={`/materials/${asset.id}`}
-                    >
-                      Read {fileTitle(asset.originalName)}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </section>
+          {value.assets.some((a) => a.kind === 'MATERIAL') && (
+            <section>
+              <ul>
+                {value.assets
+                  .filter((a) => a.kind === 'MATERIAL')
+                  .map((asset) => (
+                    <li key={asset.id}>
+                      <Link
+                        className="primary-link"
+                        to={`/materials/${asset.id}`}
+                      >
+                        Read {fileTitle(asset.originalName)}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
           {!!value.notes && (
-            <article className="card reading-page">
-              <h2>Lesson notes</h2>
+            <article
+              className="card reading-page teacher-lesson-notes"
+              aria-label="Lesson material"
+            >
               <div className="lesson-text">{value.notes}</div>
             </article>
           )}

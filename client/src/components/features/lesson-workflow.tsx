@@ -552,12 +552,21 @@ export function LessonWorkflow() {
                 await cache.invalidateQueries({ queryKey: ['syllabuses'] })
                 sessionStorage.removeItem(draftKey)
                 if (!id)
-                  navigate(`/teacher/lessons/${saved.id}/edit?step=materials`, {
-                    replace: true,
-                  })
+                  navigate(
+                    `/teacher/lessons/${saved.id}/edit?step=${fields.notes.trim() && !materials.length && !saved.assets?.length ? 'review' : 'materials'}`,
+                    {
+                      replace: true,
+                    },
+                  )
                 else {
                   await refresh()
-                  go('materials')
+                  go(
+                    fields.notes.trim() &&
+                      !materials.length &&
+                      !saved.assets?.length
+                      ? 'review'
+                      : 'materials',
+                  )
                 }
               }}
             />
@@ -566,6 +575,15 @@ export function LessonWorkflow() {
             <>
               <section className="card" hidden={step !== 'materials'}>
                 <h2>Record or upload</h2>
+                <p>
+                  Recordings and uploads are optional. You can review your saved
+                  teaching text without adding either.
+                </p>
+                {!!value.notes.trim() && !value.assets.length && (
+                  <button onClick={() => go('review')}>
+                    Continue without recording
+                  </button>
+                )}
                 <p>
                   Record your teaching or choose audio, PDF, Word, images or
                   text. Saved files stay private until you publish.
@@ -682,9 +700,30 @@ export function LessonWorkflow() {
                       </button>
                     </div>
                   ))}
-                {!knowledge && !pending && (
-                  <p>Start with your materials, then choose Prepare with AI.</p>
-                )}
+                {!knowledge &&
+                  !pending &&
+                  (value.notes.trim() && !value.assets.length ? (
+                    <div className="card">
+                      <h3>{value.title}</h3>
+                      <p style={{ whiteSpace: 'pre-wrap' }}>{value.notes}</p>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void action(`/lessons/${id}/workflow/prepare`, {
+                            revision: value.revision,
+                            writtenOnly: true,
+                          }).catch(() => {})
+                        }
+                      >
+                        Save
+                      </button>
+                    </div>
+                  ) : (
+                    <p>
+                      Choose Prepare with AI in Materials to read your uploaded
+                      files or recordings.
+                    </p>
+                  ))}
                 {knowledge && (
                   <>
                     {!knowledge.content.summary.length &&
@@ -728,23 +767,23 @@ export function LessonWorkflow() {
                 {!knowledge?.content.summary.length && (
                   <p>
                     Prepare and review your lesson first.{' '}
-                    <button onClick={() => go('review')}>Review lesson</button>
+                    <button
+                      className="text-action"
+                      onClick={() => go('review')}
+                    >
+                      Review lesson
+                    </button>
                   </p>
                 )}
                 {publishedHere && (
-                  <div className="notice">
-                    <p>
-                      This lesson is published. Enrolled pupils can start
-                      learning.
+                  <>
+                    <p className="success-notice" role="status">
+                      Your lesson is published.
                     </p>
                     <Link to={`/teacher/classrooms/${targetClassroom}`}>
                       View classroom
                     </Link>
-                    <p>
-                      To change your recordings or materials, return to
-                      Materials and prepare the saved lesson again.
-                    </p>
-                  </div>
+                  </>
                 )}
                 {!publishedHere &&
                   knowledge &&
@@ -752,7 +791,7 @@ export function LessonWorkflow() {
                     <ActionForm
                       label="Publish to classroom"
                       disabled={busy || pending}
-                      successMessage="Published! Enrolled pupils can find this lesson on their dashboard."
+                      successMessage="Your lesson is published."
                       submit={async (data) => {
                         await action(`/lessons/${id}/workflow/publish`, {
                           knowledgeId: knowledge.id,

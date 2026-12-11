@@ -32,7 +32,6 @@ export function createAuthController(
       .extend({
         displayName: text,
         role: z.enum(['TEACHER', 'PUPIL']),
-        demoAcknowledged: z.literal(true),
       })
       .parse(req.body)
     if (

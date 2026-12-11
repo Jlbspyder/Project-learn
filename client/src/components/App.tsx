@@ -105,13 +105,6 @@ function Shell() {
         />
       )}
       <main ref={main}>
-        {session?.user.isGuest &&
-          !['/', '/login', '/register'].includes(location.pathname) && (
-            <p>
-              Guest workspace. <Link to="/register">Create an account</Link> to
-              keep access to your work.
-            </p>
-          )}
         <Routes>
           <Route path="/" element={<Welcome />} />
           <Route

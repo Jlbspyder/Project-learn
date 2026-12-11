@@ -21,7 +21,7 @@ p {
 }
 a {
   color: #85254c;
-  text-underline-offset: 3px;
+  text-decoration: none;
 }
 button,
 input,

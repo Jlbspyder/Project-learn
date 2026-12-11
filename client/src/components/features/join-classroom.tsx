@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, useSession } from '../../api'
+import { api, useSession, type Session } from '../../api'
 import { ActionForm } from '../ui'
 
 export function JoinClassroom() {
@@ -25,14 +25,57 @@ export function JoinClassroom() {
         invitation private.
       </p>
       {!session ? (
-        <p>
-          <Link to="/login">Sign in to join</Link> or{' '}
-          <Link to="/register">create an account</Link>.
-        </p>
+        <>
+          <p>
+            <Link to="/login">Sign in to join</Link> or{' '}
+            <Link to="/register">create an account</Link>.
+          </p>
+          <ActionForm
+            label="Continue as guest pupil"
+            successMessage=""
+            submit={async () => {
+              const result = await api<Session>('/auth/guest', 'POST', {
+                role: 'PUPIL',
+              })
+              cache.clear()
+              useSession.getState().setSession(result)
+            }}
+          >
+            <></>
+          </ActionForm>
+        </>
       ) : session.user.role !== 'PUPIL' ? (
-        <p>
-          Open this invitation while signed in to the intended pupil account.
-        </p>
+        <>
+          <p>
+            {session.user.isGuest
+              ? 'Continue as a guest pupil to join this classroom.'
+              : 'You are signed in as a teacher. Use a pupil account to join this classroom.'}
+          </p>
+          <ActionForm
+            label={
+              session.user.isGuest
+                ? 'Continue as guest pupil'
+                : 'Sign in with a pupil account'
+            }
+            successMessage=""
+            submit={async () => {
+              if (session.user.isGuest) {
+                const result = await api<Session>('/auth/guest', 'POST', {
+                  role: 'PUPIL',
+                })
+                cache.clear()
+                useSession.getState().setSession(result)
+              } else {
+                await api('/auth/logout', 'POST')
+                cache.clear()
+                useSession.getState().setSession(null)
+                navigate('/login')
+              }
+            }}
+          >
+            <></>
+          </ActionForm>
+        </>
       ) : (
         <ActionForm
           label="Join classroom"

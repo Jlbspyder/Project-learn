@@ -6,12 +6,13 @@ import { assertGradeCompatibility } from './syllabus.js'
 import { ownClassroom, fail, id, audit } from '../src/http.js'
 import {
   instructionsVersion,
+  emptyContent,
   sourcesSchema,
   reviewContentSchema,
   settingsSchema,
   validateGrounding,
 } from '../intelligence/contracts.js'
-import { lessonEvidence } from '../intelligence/sources.js'
+import { lessonEvidence, notesSource } from '../intelligence/sources.js'
 import { json } from '../intelligence/worker.js'
 
 // A preparation snapshot is private until the explicit classroom publication.
@@ -64,9 +65,17 @@ export function createWorkflowController() {
   return {
     async prepare(req: Request, res: Response) {
       const lesson = await ownLesson(res, req.params.id)
-      const { revision } = z
-        .object({ revision: z.number().int().positive() })
+      const { revision, writtenOnly } = z
+        .object({
+          revision: z.number().int().positive(),
+          writtenOnly: z.boolean().default(false),
+        })
         .parse(req.body)
+      if (writtenOnly && (!lesson.notes.trim() || lesson.draftAssetIds.length))
+        fail(
+          400,
+          'Use written review for a lesson with teaching text and no attached files.',
+        )
       if (lesson.workflowClassroomId)
         await ownClassroom(res, lesson.workflowClassroomId)
       if (!lesson.notes.trim() && !lesson.draftAssetIds.length)
@@ -77,6 +86,7 @@ export function createWorkflowController() {
       if (lesson.draftAssetIds.length > 30)
         fail(400, 'Use at most 30 supporting files per lesson.')
       if (
+        !writtenOnly &&
         (await db.processingJob.count({
           where: {
             ownerId: lesson.teacherId,
@@ -121,6 +131,53 @@ export function createWorkflowController() {
           where: { id: lesson.id },
           data: { preparedVersionId: version.id },
         })
+        if (writtenOnly) {
+          const sources = notesSource(version)
+          const summary = sources.flatMap((source) =>
+            source.segments.flatMap((segment) => {
+              const chunks = []
+              for (let at = 0; at < segment.originalText.length; at += 6000) {
+                const text = segment.originalText.slice(at, at + 6000).trim()
+                if (text) chunks.push({ text, sourceIds: [segment.id] })
+              }
+              return chunks
+            }),
+          )
+          const content = reviewContentSchema.parse({
+            ...emptyContent,
+            summary,
+          })
+          const existing = await tx.lessonKnowledge.findUnique({
+            where: {
+              lessonVersionId_sequence: {
+                lessonVersionId: version.id,
+                sequence: 1,
+              },
+            },
+          })
+          const knowledge =
+            existing ??
+            (await tx.lessonKnowledge.create({
+              data: {
+                ownerId: lesson.teacherId,
+                lessonId: lesson.id,
+                lessonVersionId: version.id,
+                sequence: 1,
+                sources: json(sources),
+                content: json(content),
+                instructions: instructionsVersion,
+              },
+            }))
+          if (existing?.status === 'DRAFT') {
+            const old = reviewContentSchema.parse(existing.content)
+            if (!old.summary.length && !old.questions.length)
+              await tx.lessonKnowledge.update({
+                where: { id: existing.id },
+                data: { content: json(content), revision: { increment: 1 } },
+              })
+          }
+          return { versionId: version.id, knowledgeId: knowledge.id }
+        }
         const job = await tx.processingJob.upsert({
           where: { dedupeKey: `prepare:${version.id}:${instructionsVersion}` },
           update: {},

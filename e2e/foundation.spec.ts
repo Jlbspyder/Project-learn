@@ -8,7 +8,6 @@ async function register(page: Page, email: string, role: string) {
     .getByLabel('Email', { exact: true })
     .fill(email.replace('@', `+${crypto.randomUUID()}@`))
   await page.getByLabel('Password').fill('Browser-demo-password!')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {

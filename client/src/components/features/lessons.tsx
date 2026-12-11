@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { FaRegEdit, FaRegTrashAlt } from 'react-icons/fa'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, allPages, type Subject, type Classroom } from '../../api'
@@ -16,6 +17,7 @@ import { AudioPlayer } from '../AudioPlayer'
 import { NewLessonButton } from '../NewLessonButton'
 import { fileTitle } from '../../file-title'
 import { SubjectTools } from '../SubjectTools'
+import { TeacherAvatar } from '../TeacherAvatar'
 
 function LessonFields({
   lesson,
@@ -246,53 +248,49 @@ export function LessonLibrary({
                       <Link to={`/teacher/lessons/${lesson.id}/read`}>
                         {lesson.title}
                       </Link>
-                      <Link to={`/teacher/lessons/${lesson.id}/edit`}>
-                        Edit
-                      </Link>
                     </div>
                     <p>
-                      {lesson.subject.name} · {lesson.gradeBand} ·{' '}
-                      {lesson.status === 'DRAFT'
-                        ? 'Draft'
-                        : 'Published; draft can be revised'}
+                      {lesson.subject.name} · {lesson.gradeBand}
                     </p>
-                    <p>
-                      {[
-                        ...(lesson.materialTypes ?? []),
-                        ...(lesson.notes ? ['Written lesson'] : []),
-                      ].join(' · ') || 'No material yet'}
-                    </p>
-                    <Link to={`/teacher/lessons/${lesson.id}/edit`}>
-                      Open lesson
-                    </Link>
-                    <button
-                      disabled={deleting}
-                      onClick={async () => {
-                        if (
-                          !window.confirm(
-                            `Delete “${lesson.title}” from your library? Existing classroom assignments and published recordings will be kept.`,
+                    <div className="library-lesson-actions">
+                      <Link
+                        to={`/teacher/lessons/${lesson.id}/edit`}
+                        aria-label={`Edit ${lesson.title}`}
+                        title="Edit lesson"
+                      >
+                        <FaRegEdit aria-hidden="true" />
+                      </Link>
+                      <button
+                        aria-label={`Delete ${lesson.title}`}
+                        title="Delete lesson"
+                        disabled={deleting}
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              `Delete “${lesson.title}” from your library? Existing classroom assignments and published recordings will be kept.`,
+                            )
                           )
-                        )
-                          return
-                        setDeleting(true)
-                        setDeleteError(null)
-                        try {
-                          await api(`/lessons/${lesson.id}`, 'DELETE')
-                          await cache.invalidateQueries({
-                            queryKey: ['lessons'],
-                          })
-                          await cache.invalidateQueries({
-                            queryKey: ['dashboard'],
-                          })
-                        } catch (error) {
-                          setDeleteError(error)
-                        } finally {
-                          setDeleting(false)
-                        }
-                      }}
-                    >
-                      Delete {lesson.title}
-                    </button>
+                            return
+                          setDeleting(true)
+                          setDeleteError(null)
+                          try {
+                            await api(`/lessons/${lesson.id}`, 'DELETE')
+                            await cache.invalidateQueries({
+                              queryKey: ['lessons'],
+                            })
+                            await cache.invalidateQueries({
+                              queryKey: ['dashboard'],
+                            })
+                          } catch (error) {
+                            setDeleteError(error)
+                          } finally {
+                            setDeleting(false)
+                          }
+                        }}
+                      >
+                        <FaRegTrashAlt aria-hidden="true" />
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -764,9 +762,11 @@ export function AssignedLessons({
               </p>
               {!teacher && a.classroom.teacher && (
                 <p className="pupil-teacher">
-                  <span className="teacher-avatar small" aria-hidden="true">
-                    {a.classroom.teacher.displayName.slice(0, 1).toUpperCase()}
-                  </span>{' '}
+                  <TeacherAvatar
+                    small
+                    name={a.classroom.teacher.displayName}
+                    url={a.classroom.teacher.avatarUrl}
+                  />{' '}
                   {a.classroom.teacher.displayName}
                 </p>
               )}
@@ -820,38 +820,31 @@ export function PupilLesson() {
       {lesson.isPending && <p role="status">Loading lesson…</p>}
       {value && (
         <>
-          <h1>
-            <mark>{value.lessonVersion.title}</mark>
-          </h1>
-          <p>
-            {value.classroomName} · {value.lessonVersion.gradeBand}
-          </p>
-          {value.teacher && (
-            <p className="pupil-teacher">
-              <span className="teacher-avatar small" aria-hidden="true">
-                {value.teacher.displayName.slice(0, 1).toUpperCase()}
-              </span>
-              {value.teacher.displayName}
-            </p>
-          )}
-          <TutorLaunch assignmentId={id!} />
-          <section className="card">
-            <h2>About this lesson</h2>
-            <p>{value.lessonVersion.description}</p>
-            <ul>
-              {value.lessonVersion.objectives.map((objective, index) => (
-                <li key={index}>{objective}</li>
-              ))}
-            </ul>
-          </section>
-          <section className="card">
-            <h2>Listen & learn</h2>
-            <p>
-              Your listening position is saved separately for each recording.
-              Listening progress is not a measure of understanding.
-            </p>
-            {value.assets.filter((a) => a.kind === 'AUDIO').length === 0 && (
-              <p>This is a text lesson. Read the materials below.</p>
+          <div className="pupil-lesson-header">
+            {value.teacher && (
+              <div className="pupil-lesson-teacher">
+                <TeacherAvatar
+                  name={value.teacher.displayName}
+                  url={value.teacher.avatarUrl}
+                />
+                <p>{value.teacher.displayName}</p>
+              </div>
+            )}
+            <div className="pupil-lesson-heading">
+              <h1>
+                <mark>{value.lessonVersion.title}</mark>
+              </h1>
+              <p>
+                {value.classroomName} · {value.lessonVersion.gradeBand}
+              </p>
+            </div>
+          </div>
+          <section
+            className="card pupil-lesson-material"
+            aria-label="Lesson material"
+          >
+            {value.lessonVersion.notes && (
+              <div className="lesson-text">{value.lessonVersion.notes}</div>
             )}
             {value.assets
               .filter((a) => a.kind === 'AUDIO')
@@ -863,12 +856,6 @@ export function PupilLesson() {
                   progress={value.progress.find((p) => p.assetId === asset.id)}
                 />
               ))}
-          </section>
-          <section className="card">
-            <h2>Lesson notes & materials</h2>
-            <div className="lesson-text">
-              {value.lessonVersion.notes || 'No additional written notes.'}
-            </div>
             <ul>
               {value.assets
                 .filter((a) => a.kind === 'MATERIAL')
@@ -884,6 +871,7 @@ export function PupilLesson() {
                 ))}
             </ul>
           </section>
+          <TutorLaunch assignmentId={id!} />
           {value.lessonVersion.manualQuestions.length > 0 && (
             <section className="card">
               <h2>Think it through</h2>

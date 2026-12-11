@@ -25,7 +25,6 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     .getByLabel('Email', { exact: true })
     .fill(`${crypto.randomUUID()}@workflow.test`)
   await page.getByLabel('Password').fill('Workflow-demo-password')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await page
     .getByRole('navigation', { name: 'Teaching workspace' })
@@ -181,10 +180,7 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     .getByRole('button', { name: 'Publish to classroom', exact: true })
     .click()
   await expect(
-    page.getByText(
-      'This lesson is published. Enrolled pupils can start learning.',
-      { exact: true },
-    ),
+    page.getByText('Your lesson is published.', { exact: true }),
   ).toBeVisible()
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 })
@@ -327,7 +323,7 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     })
     await expect(
       monitoring.locator('.classroom-tabs a[aria-current="page"]'),
-    ).toHaveCSS('text-decoration-line', 'underline')
+    ).toHaveCSS('text-decoration-line', 'none')
     await monitoring.locator('.classroom-page').screenshot({
       path: `docs/screenshots/teacher-progress-ui/navigation-${width}.png`,
     })
@@ -485,10 +481,7 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     .getByRole('button', { name: 'Publish to classroom', exact: true })
     .click()
   await expect(
-    page.getByText(
-      'This lesson is published. Enrolled pupils can start learning.',
-      { exact: true },
-    ),
+    page.getByText('Your lesson is published.', { exact: true }),
   ).toBeVisible()
   await teacher.close()
   await pupil.close()
@@ -541,7 +534,6 @@ test('private invitation survives sign-in and joins once without classroom crede
     .getByLabel('Email', { exact: true })
     .fill(`${crypto.randomUUID()}@invite.test`)
   await page.getByLabel('Password').fill('Invitation-demo-password')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(page).toHaveURL(/\/join$/)
   await expect(page.getByLabel('Invitation code', { exact: true })).toHaveValue(
@@ -559,6 +551,34 @@ test('private invitation survives sign-in and joins once without classroom crede
     await teacher.request.get(`/api/classrooms/${classroom.id}/enrollments`)
   ).json()
   expect(enrollments).toHaveLength(1)
+  const guestInvitation = await (
+    await teacher.request.post(`/api/classrooms/${classroom.id}/invitations`, {
+      headers,
+      data: { expiresInHours: 24, usageLimit: 1 },
+    })
+  ).json()
+  const guest = await browser.newContext()
+  const guestPage = await guest.newPage()
+  await guestPage.goto('/teacher')
+  await expect(
+    guestPage.getByRole('button', { name: 'Edit', exact: true }),
+  ).toBeVisible()
+  await guestPage.goto(`/join#code=${guestInvitation.code}`)
+  await guestPage
+    .getByRole('button', { name: 'Continue as guest pupil', exact: true })
+    .click()
+  await guestPage
+    .getByRole('button', { name: 'Join classroom', exact: true })
+    .click()
+  await expect(
+    guestPage.getByRole('heading', {
+      name: 'Invitation classroom',
+      exact: true,
+    }),
+  ).toBeVisible()
+  await guestPage.reload()
+  await expect(guestPage.getByText('You are enrolled.')).toBeVisible()
+  await guest.close()
   await teacher.close()
   await pupil.close()
 })

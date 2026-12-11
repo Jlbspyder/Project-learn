@@ -7,6 +7,12 @@ import { db } from '../model/db.js'
 export const hash = (value: string) =>
   createHash('sha256').update(value).digest('hex')
 export const token = () => randomBytes(32).toString('hex')
+export const avatarUrl = (
+  u: Pick<User, 'id' | 'avatarKind' | 'avatarRevision'>,
+) =>
+  ['PHOTO', 'CARICATURE', 'CHARACTER'].includes(u.avatarKind ?? '')
+    ? `/api/teachers/${u.id}/avatar?v=${u.avatarRevision}`
+    : null
 export const publicUser = (u: User) => ({
   isGuest: u.isGuest,
   id: u.id,
@@ -14,6 +20,8 @@ export const publicUser = (u: User) => ({
   displayName: u.displayName,
   designation: u.designation ?? '',
   teachingSubjects: u.teachingSubjects ?? '',
+  avatarUrl: avatarUrl(u),
+  avatarRevision: u.avatarRevision,
   email: u.email,
 })
 export const id = z.string().regex(/^[a-f\d]{24}$/, 'Invalid ID')

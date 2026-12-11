@@ -10,6 +10,8 @@ export type User = {
   displayName: string
   designation?: string
   teachingSubjects?: string
+  avatarUrl?: string | null
+  avatarRevision?: number
   email: string
   isGuest?: boolean
   role: 'TEACHER' | 'PUPIL'

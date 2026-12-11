@@ -1,5 +1,7 @@
 import { createAuthController } from '../controller/auth.js'
 import { createDashboardController } from '../controller/dashboard.js'
+import { createAvatarController } from '../controller/avatar.js'
+import type { AvatarGenerator } from '../intelligence/avatar.js'
 import { createSyllabusController } from '../controller/syllabus.js'
 import { createSubjectController } from '../controller/subject.js'
 import { createClassroomController } from '../controller/classroom.js'
@@ -30,7 +32,11 @@ import { assertLiveAccess } from '../intelligence/access.js'
 import type { IntelligenceProvider } from '../intelligence/provider.js'
 
 export function createApp(
-  options: { tutorProvider?: IntelligenceProvider; requestLimit?: number } = {},
+  options: {
+    tutorProvider?: IntelligenceProvider
+    avatarGenerator?: AvatarGenerator
+    requestLimit?: number
+  } = {},
 ) {
   const app = express()
   const production = process.env.NODE_ENV === 'production'
@@ -154,6 +160,18 @@ export function createApp(
   app.post('/api/auth/logout', authController.logout)
   app.get('/api/dashboard', dashboardController.dashboard)
   app.patch('/api/profile', dashboardController.profile)
+  const avatars = createAvatarController(options.avatarGenerator)
+  app.get('/api/profile/avatar', avatars.get)
+  app.post(
+    '/api/profile/avatar/photo',
+    express.raw({ type: () => true, limit: '5mb' }),
+    avatars.upload,
+  )
+  app.post('/api/profile/avatar/generate', avatars.generate)
+  app.patch('/api/profile/avatar', avatars.select)
+  app.delete('/api/profile/avatar', avatars.remove)
+  app.get('/api/profile/avatar/:variant', avatars.source)
+  app.get('/api/teachers/:id/avatar', avatars.selected)
   const syllabus = createSyllabusController()
   app.get('/api/syllabuses', syllabus.list)
   app.post('/api/syllabuses', syllabus.create)
@@ -207,7 +225,12 @@ export function createApp(
     await assertLiveAccess(res.locals.auth.user.id)
     next()
   }
-  app.post('/api/lessons/:id/workflow/prepare', liveAI, workflow.prepare)
+  app.post(
+    '/api/lessons/:id/workflow/prepare',
+    (req, res, next) =>
+      req.body?.writtenOnly === true ? next() : liveAI(req, res, next),
+    workflow.prepare,
+  )
   app.post('/api/lessons/:id/workflow/generate', liveAI, workflow.generate)
   app.post('/api/lessons/:id/workflow/publish', workflow.publish)
   app.get('/api/lessons/:id/processing', processing.workspace)
@@ -297,40 +320,34 @@ export function createApp(
           },
         })
       if (error instanceof SyntaxError)
-        return res
-          .status(400)
-          .json({
-            error: {
-              message:
-                'Learn could not read the information sent by this page. Copy any unsaved text, refresh the page and try again.',
-            },
-          })
+        return res.status(400).json({
+          error: {
+            message:
+              'Learn could not read the information sent by this page. Copy any unsaved text, refresh the page and try again.',
+          },
+        })
       if (
         typeof error === 'object' &&
         error &&
         'status' in error &&
         error.status === 413
       )
-        return res
-          .status(413)
-          .json({
-            error: {
-              message:
-                'This file or text is too large. Choose a smaller file or shorten the text, then try again.',
-            },
-          })
+        return res.status(413).json({
+          error: {
+            message:
+              'This file or text is too large. Choose a smaller file or shorten the text, then try again.',
+          },
+        })
       console.error(
         'Request failed',
         error instanceof Error ? error.name : 'Unknown error',
       )
-      res
-        .status(500)
-        .json({
-          error: {
-            message:
-              'Learn could not complete this action because of a server problem. Keep any unsaved work and try again shortly. If it continues, tell the person who manages Learn what you were doing.',
-          },
-        })
+      res.status(500).json({
+        error: {
+          message:
+            'Learn could not complete this action because of a server problem. Keep any unsaved work and try again shortly. If it continues, tell the person who manages Learn what you were doing.',
+        },
+      })
     },
   )
   return app
