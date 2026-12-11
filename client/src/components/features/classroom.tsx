@@ -184,8 +184,6 @@ export function ClassroomPage({ role }: { role: User['role'] }) {
                   </ActionForm>
                   <p>
                     Or share a private invitation link with an authorized adult
-                    operating a fictional pupil account. Pupils join once; no
-                    classroom password is needed.
                   </p>
                   <ActionForm
                     label="Generate invitation"

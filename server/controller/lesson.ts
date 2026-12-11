@@ -1,5 +1,10 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
+import {
+  topicsSchema,
+  primaryGrade,
+  assertGradeCompatibility,
+} from './syllabus.js'
 import { db } from '../model/db.js'
 import { extractWord, wordTypes } from '../src/documents.js'
 import { inspectAudioBytes } from '../intelligence/media.js'
@@ -13,6 +18,7 @@ import {
   audit,
   ownClassroom,
   HttpError,
+  avatarUrl,
 } from '../src/http.js'
 import {
   putObject,
@@ -95,13 +101,27 @@ export function createLessonController() {
           ? undefined
           : id.parse(req.query.subjectId)
       const lessons = await db.lesson.findMany({
-        where: { teacherId: user.id, subjectId, status: { not: 'ARCHIVED' } },
+        where: {
+          teacherId: user.id,
+          subjectId,
+          status: { not: 'ARCHIVED' },
+          ...(typeof req.query.search === 'string' && req.query.search.trim()
+            ? {
+                title: {
+                  contains: req.query.search.trim().slice(0, 120),
+                  mode: 'insensitive' as const,
+                },
+              }
+            : {}),
+          ...(typeof req.query.grade === 'string' && req.query.grade
+            ? { gradeBand: req.query.grade.slice(0, 120) }
+            : {}),
+        },
         include: {
           subject: true,
           assets: {
-            select: { createdAt: true },
+            select: { id: true, kind: true, mimeType: true, createdAt: true },
             orderBy: { createdAt: 'asc' },
-            take: 1,
           },
         },
         orderBy:
@@ -114,6 +134,21 @@ export function createLessonController() {
         lessons.map(({ assets, ...lesson }) => ({
           ...lesson,
           uploadedAt: assets[0]?.createdAt ?? null,
+          materialTypes: [
+            ...new Set(
+              assets
+                .filter((a) => lesson.draftAssetIds.includes(a.id))
+                .map((a) =>
+                  a.kind === 'AUDIO'
+                    ? 'Audio'
+                    : a.mimeType === 'application/pdf'
+                      ? 'PDF'
+                      : a.mimeType.startsWith('image/')
+                        ? 'Image'
+                        : 'Document',
+                ),
+            ),
+          ],
         })),
       )
     },
@@ -334,13 +369,12 @@ export function createLessonController() {
           dueAt: z.iso.datetime().nullable().optional(),
         })
         .parse(req.body)
-      await ownClassroom(res, input.classroomId)
-      if (
-        !(await db.lessonVersion.findFirst({
-          where: { id: input.versionId, lessonId: lesson.id },
-        }))
-      )
-        fail(404, 'Published version not found')
+      const classroom = await ownClassroom(res, input.classroomId)
+      const version = await db.lessonVersion.findFirst({
+        where: { id: input.versionId, lessonId: lesson.id },
+      })
+      if (!version) fail(404, 'Published version not found')
+      assertGradeCompatibility(version.gradeBand, classroom.gradeBand)
       const assignment = await db.$transaction(async (tx) => {
         const assignment = await tx.assignment.create({
           data: {
@@ -362,7 +396,7 @@ export function createLessonController() {
         req.query.classroomId === undefined
           ? undefined
           : id.parse(req.query.classroomId)
-      const assignments = await db.assignment.findMany({
+      let assignments = await db.assignment.findMany({
         where: {
           classroomId,
           status: 'ACTIVE',
@@ -376,7 +410,20 @@ export function createLessonController() {
           },
         },
         include: {
-          classroom: { select: { name: true } },
+          classroom: {
+            select: {
+              name: true,
+              teacherId: true,
+              teacher: {
+                select: {
+                  id: true,
+                  displayName: true,
+                  avatarKind: true,
+                  avatarRevision: true,
+                },
+              },
+            },
+          },
           progress: {
             where: { pupilId: user.id },
             select: { assetId: true, positionMs: true, completed: true },
@@ -385,6 +432,8 @@ export function createLessonController() {
             select: {
               title: true,
               subjectName: true,
+              gradeBand: true,
+              lesson: { select: { subjectId: true } },
               version: true,
               lessonId: true,
               assetIds: true,
@@ -392,8 +441,45 @@ export function createLessonController() {
           },
         },
         orderBy: { createdAt: 'desc' },
-        ...paging(req),
+        ...(user.role === 'TEACHER' ? paging(req) : {}),
       })
+      if (user.role === 'PUPIL') {
+        // Order only already-authorized assignments; never serialize planned topics.
+        const syllabuses = await db.syllabus.findMany({
+          where: {
+            teacherId: {
+              in: [...new Set(assignments.map((a) => a.classroom.teacherId))],
+            },
+          },
+        })
+        const rank = (assignment: (typeof assignments)[number]) => {
+          const syllabus = syllabuses.find(
+            (s) =>
+              s.teacherId === assignment.classroom.teacherId &&
+              s.subjectId === assignment.lessonVersion.lesson.subjectId &&
+              s.gradeBand === primaryGrade(assignment.lessonVersion.gradeBand),
+          )
+          const topics = syllabus
+            ? topicsSchema.safeParse(syllabus.topics)
+            : null
+          const position = topics?.success
+            ? topics.data.findIndex((t) =>
+                t.lessonIds.includes(assignment.lessonVersion.lessonId),
+              )
+            : -1
+          return position >= 0 ? position : Number.MAX_SAFE_INTEGER
+        }
+        assignments.sort(
+          (a, b) =>
+            a.classroom.teacherId.localeCompare(b.classroom.teacherId) ||
+            a.lessonVersion.subjectName.localeCompare(
+              b.lessonVersion.subjectName,
+            ) ||
+            rank(a) - rank(b),
+        )
+        const { skip, take } = paging(req)
+        assignments = assignments.slice(skip, skip + take)
+      }
       const sessions =
         user.role === 'PUPIL'
           ? await db.tutorSession.findMany({
@@ -431,6 +517,13 @@ export function createLessonController() {
             )
           return {
             ...assignment,
+            classroom: {
+              ...assignment.classroom,
+              teacher: {
+                displayName: assignment.classroom.teacher.displayName,
+                avatarUrl: avatarUrl(assignment.classroom.teacher),
+              },
+            },
             learningState: listened
               ? 'LISTENED'
               : assignment.progress.length || resume
@@ -463,6 +556,21 @@ export function createLessonController() {
       res.json({
         id: assignment.id,
         classroomName: assignment.classroom.name,
+        teacher: await db.user
+          .findUnique({
+            where: { id: assignment.classroom.teacherId },
+            select: {
+              id: true,
+              displayName: true,
+              avatarKind: true,
+              avatarRevision: true,
+            },
+          })
+          .then((user) =>
+            user
+              ? { displayName: user.displayName, avatarUrl: avatarUrl(user) }
+              : null,
+          ),
         dueAt: assignment.dueAt,
         lessonVersion: { ...version, manualQuestions: questions },
         assets: assets.map(publicAsset),

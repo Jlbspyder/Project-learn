@@ -424,8 +424,15 @@ export function ProcessingWorkspace({
                   can discard generated content and start again without
                   approving it.
                 </p>
-                <fieldset disabled={locked || pending || !value.configured}>
+                {!value.configured && (
+                  <p>
+                    Question generation is unavailable right now. You can still
+                    choose settings and publish your written lesson.
+                  </p>
+                )}
+                <fieldset disabled={locked || pending}>
                   <ActionForm
+                    submitDisabled={!value.configured}
                     label={
                       generating
                         ? 'Generating…'

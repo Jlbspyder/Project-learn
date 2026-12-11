@@ -43,7 +43,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               ? {
                   displayName: data.get('displayName'),
                   role: data.get('role'),
-                  demoAcknowledged: data.get('demo') === 'on',
                 }
               : {}),
           }
@@ -75,12 +74,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           type="password"
           maxLength={72}
         />
-        {register && (
-          <label className="check">
-            <input type="checkbox" name="demo" required />I am an adult trying
-            Learn with fictional pupil data.
-          </label>
-        )}
       </ActionForm>
       <Link to={register ? '/login' : '/register'}>
         {register ? 'Already registered? Sign in' : 'Create an account'}

@@ -1,17 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-const message = (error: unknown) => {
-  if (error instanceof Error || typeof error === 'string') {
-    const text = typeof error === 'string' ? error : error.message
-    if (
-      /failed to fetch|fetch failed|load failed|networkerror|network request failed/i.test(
-        text,
-      )
-    )
-      return "We couldn't connect to Learn. Please try again."
-    return text
-  }
-  return 'Something went wrong. Please try again.'
-}
+import { displayErrorMessage } from '../error-messages'
 export function ErrorMessage({ error }: { error: unknown }) {
   const [notice, setNotice] = useState({ error, visible: true })
   if (notice.error !== error) setNotice({ error, visible: true })
@@ -24,9 +12,9 @@ export function ErrorMessage({ error }: { error: unknown }) {
     return () => window.clearTimeout(timer)
   }, [error])
   return error && (notice.error !== error || notice.visible) ? (
-    <p role="alert" className="error">
-      {message(error)}
-    </p>
+    <div role="alert" className="error">
+      {displayErrorMessage(error)}
+    </div>
   ) : null
 }
 export function Field({
@@ -66,6 +54,7 @@ export function ActionForm({
   busyLabel = 'Saving…',
   successMessage = 'Saved successfully.',
   disabled = false,
+  submitDisabled = false,
 }: {
   children: ReactNode
   submit: (data: FormData) => Promise<void>
@@ -73,12 +62,14 @@ export function ActionForm({
   busyLabel?: string
   successMessage?: string
   disabled?: boolean
+  submitDisabled?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [success, setSuccess] = useState('')
   async function handle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy || disabled || submitDisabled) return
     const data = new FormData(event.currentTarget)
     setBusy(true)
     setError(null)
@@ -96,7 +87,9 @@ export function ActionForm({
     <form onSubmit={handle}>
       <fieldset disabled={busy || disabled}>
         {children}
-        <button type="submit">{busy ? busyLabel : label}</button>
+        <button type="submit" disabled={submitDisabled}>
+          {busy ? busyLabel : label}
+        </button>
       </fieldset>
       <ErrorMessage error={error} />
       <p role="status">{success}</p>

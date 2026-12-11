@@ -1,5 +1,6 @@
 import { api, ApiError, useSession } from './api'
 import { create } from 'zustand'
+import { requestErrorMessage } from './error-messages'
 
 export type Asset = {
   id: string
@@ -15,6 +16,7 @@ export type Lesson = {
   id: string
   createdAt: string
   uploadedAt?: string | null
+  materialTypes?: string[]
   subjectId: string
   workflowClassroomId?: string | null
   preparedVersionId?: string | null
@@ -35,7 +37,10 @@ export type Assignment = {
   id: string
   lessonVersionId?: string
   classroomId: string
-  classroom: { name: string }
+  classroom: {
+    name: string
+    teacher?: { displayName: string; avatarUrl?: string | null }
+  }
   dueAt: string | null
   progress: ListeningProgress[]
   lessonVersion: {
@@ -80,6 +85,7 @@ export type ListeningProgress = {
 }
 export type AssignedLesson = {
   id: string
+  teacher?: { displayName: string; avatarUrl?: string | null }
   classroomName: string
   dueAt: string | null
   lessonVersion: Pick<
@@ -117,8 +123,12 @@ export const saveProgress = async (
       'X-CSRF-Token': useSession.getState().session?.csrfToken ?? '',
     },
     body: JSON.stringify({ assetId, positionMs, completed }),
-  }).then((r) => {
-    if (!r.ok) throw new Error('Progress could not be saved')
+  }).then(async (r) => {
+    if (!r.ok)
+      throw new ApiError(
+        requestErrorMessage(r.status, await r.json().catch(() => null)),
+        r.status,
+      )
   })
 }
 export function uploadAsset(
@@ -168,13 +178,18 @@ export function uploadAsset(
         new Error('Upload interrupted. Your file is still available to retry.'),
       )
     request.ontimeout = () =>
-      reject(new Error('Upload timed out. Please retry.'))
+      reject(new Error('This upload took too long. Please try again.'))
     request.onload = () => {
       let body
       try {
         body = JSON.parse(request.responseText)
       } catch {
-        reject(new Error('Upload failed. Please retry.'))
+        reject(
+          new ApiError(
+            requestErrorMessage(request.status, null),
+            request.status,
+          ),
+        )
         return
       }
       if (request.status >= 200 && request.status < 300) resolve(body)
@@ -182,7 +197,7 @@ export function uploadAsset(
         if (request.status === 401) useSession.getState().setSession(null)
         reject(
           new ApiError(
-            body?.error?.message ?? 'Upload failed. Please retry.',
+            requestErrorMessage(request.status, body),
             request.status,
           ),
         )

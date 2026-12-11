@@ -17,7 +17,8 @@ import { SessionLoader } from './SessionLoader'
 import { AuthPage, Protected } from './features/auth'
 import { Dashboard } from './features/dashboard'
 import { ClassroomPage } from './features/classroom'
-import { LessonLibrary, LessonEditor, PupilLesson } from './features/lessons'
+import { LessonEditor, PupilLesson } from './features/lessons'
+import { TeacherHome } from './features/teacher-home'
 import { LessonReader, MaterialReader } from './features/reader'
 import { ProcessingWorkspace } from './features/processing'
 import { TutorWorkspace } from './features/tutor'
@@ -104,13 +105,6 @@ function Shell() {
         />
       )}
       <main ref={main}>
-        {session?.user.isGuest &&
-          !['/', '/login', '/register'].includes(location.pathname) && (
-            <p>
-              Guest workspace. <Link to="/register">Create an account</Link> to
-              keep access to your work.
-            </p>
-          )}
         <Routes>
           <Route path="/" element={<Welcome />} />
           <Route
@@ -164,7 +158,7 @@ function Shell() {
             path="/teacher/lessons"
             element={
               <Protected role="TEACHER">
-                <LessonLibrary key="lesson-library" />
+                <TeacherHome key="lesson-library" materials />
               </Protected>
             }
           />
@@ -198,7 +192,7 @@ function Shell() {
             path="/teacher"
             element={
               <Protected role="TEACHER">
-                <Dashboard role="TEACHER" />
+                <TeacherHome />
               </Protected>
             }
           />

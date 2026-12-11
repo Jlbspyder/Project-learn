@@ -8,11 +8,10 @@ async function register(page: Page, email: string, role: string) {
     .getByLabel('Email', { exact: true })
     .fill(email.replace('@', `+${crypto.randomUUID()}@`))
   await page.getByLabel('Password').fill('Browser-demo-password!')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {
-      name: role === 'TEACHER' ? 'Teaching dashboard' : 'Learning dashboard',
+      name: role === 'TEACHER' ? email.split('@')[0] : 'Learning dashboard',
     }),
   ).toBeVisible()
 }
@@ -106,6 +105,10 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
   )
     await teacher.getByRole('button', { name: 'Open navigation' }).click()
   await teacher.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await teacher
+    .getByRole('navigation', { name: 'Teaching workspace' })
+    .getByRole('link', { name: 'Classes', exact: true })
+    .click()
   await teacher.getByLabel('Classroom name').fill('Browser classroom')
   await teacher.getByLabel('Grade / age band').fill('Demo ages 10–12')
   await teacher.getByRole('button', { name: 'Create classroom' }).click()
@@ -140,7 +143,9 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
   await teacher.getByRole('button', { name: 'Remove browser-pupil' }).click()
   await expect(teacher.getByText('No pupils enrolled yet.')).toBeVisible()
   await pupil.reload()
-  await expect(pupil.getByRole('alert')).toContainText('Classroom not found')
+  await expect(pupil.getByRole('alert')).toContainText(
+    'This item is unavailable.',
+  )
   await pupil.getByRole('button', { name: 'Open navigation' }).click()
   await pupil.getByRole('button', { name: 'Open account menu' }).click()
   await pupil.getByRole('button', { name: 'Sign out' }).click()
@@ -148,7 +153,9 @@ test('teacher creates two subjects and a classroom; pupil joins, reloads and los
     pupil.getByRole('heading', { name: /Make every lesson/ }),
   ).toBeVisible()
   await pupil.goto(classroomUrl.replace('/teacher/', '/pupil/'))
-  await expect(pupil.getByRole('alert')).toContainText('Classroom not found')
+  await expect(pupil.getByRole('alert')).toContainText(
+    'This item is unavailable.',
+  )
   await teacherContext.close()
   await pupilContext.close()
 })

@@ -31,7 +31,7 @@ nav[aria-label='Main'] a {
   text-decoration: none;
 }
 nav[aria-label='Main'] a[aria-current='page'] {
-  text-decoration: underline;
+  text-decoration: none;
 }
 .mobile-menu-toggle,
 .mobile-menu-backdrop {
@@ -328,11 +328,11 @@ main > p {
 }
 .card {
   background: #fcfbf8;
-  border: 2px solid var(--ink);
+  border: 1px solid #e2d9d5;
   border-radius: 5px;
   padding: 2rem;
   margin-bottom: 1.75rem;
-  box-shadow: 0 9px 22px #24151c0b;
+  box-shadow: 0 4px 16px rgb(36 21 28 / 6%);
 }
 .columns {
   gap: 1.75rem;
@@ -340,7 +340,7 @@ main > p {
 .auth {
   max-width: 530px;
   padding: 2.5rem;
-  box-shadow: 0 14px 30px #24151c14;
+  box-shadow: 0 4px 16px rgb(36 21 28 / 6%);
 }
 .auth h1 {
   font-size: clamp(2.2rem, 5vw, 2.9rem);
@@ -1952,7 +1952,7 @@ select {
   text-decoration: none;
 }
 .welcome-inline-link:hover {
-  text-decoration: underline;
+  text-decoration: none;
 }
 .welcome-faq {
   max-width: 760px;
@@ -2281,7 +2281,7 @@ header #main-navigation {
 .account-links a:hover,
 .account-panel > a:hover,
 .account-text:hover {
-  text-decoration: underline;
+  text-decoration: none;
 }
 .account-text {
   text-align: left;
@@ -2410,10 +2410,7 @@ main:has(> .classroom-page) {
   font-size: 0.9rem;
 }
 .classroom-tabs a[aria-current='page'] {
-  text-decoration: underline;
-  text-decoration-color: #bb4b80;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 0.7rem;
+  text-decoration: none;
   color: #8d2857;
   font-weight: 700;
 }
@@ -2482,7 +2479,7 @@ main:has(> .classroom-page) {
 }
 .progress-pupil-name a:hover,
 .progress-lesson-name:hover {
-  text-decoration: underline;
+  text-decoration: none;
 }
 .progress-lesson-name {
   display: block;
@@ -2737,4 +2734,630 @@ main:has(> .classroom-page) {
 }
 .demo-explanation svg {
   max-height: 170px;
+}
+.teacher-profile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  text-align: left;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1rem;
+  flex-wrap: wrap;
+}
+.teacher-profile h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  text-align: left;
+}
+.teacher-profile p {
+  margin-block: 0.35rem;
+}
+.teacher-profile > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.teacher-profile .actions {
+  margin: 0;
+  justify-content: flex-start;
+  align-self: start;
+  flex-wrap: wrap;
+}
+.teacher-profile .actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: #75696d;
+}
+.teacher-profile .actions > button:hover:not(:disabled) {
+  background: transparent;
+  color: #000;
+  box-shadow: none;
+  text-decoration: none;
+}
+.teacher-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: #ed91b5;
+  border: 2px solid #292521;
+  font-size: 1.7rem;
+  font-weight: bold;
+}
+.teacher-avatar.small {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+}
+.profile-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.teacher-workspace .classroom-tabs {
+  flex-wrap: wrap;
+}
+.teacher-workspace .library-lessons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.teacher-workspace .library-lessons > li {
+  border: 1px solid #b7aca6;
+  border-radius: 5px;
+  padding: 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: #fffdfa;
+}
+.teacher-workspace .lesson-library-layout {
+  display: block;
+}
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.library-filters input,
+.library-filters select {
+  width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0.6rem 0.9rem;
+}
+.recent-lessons {
+  list-style: none;
+  padding: 0;
+}
+.recent-lessons li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid #cec3bf;
+}
+.recent-lessons li span {
+  color: #5b5454;
+}
+.syllabus-topics {
+  padding-left: 1.5rem;
+}
+.syllabus-topics > li {
+  padding: 1rem;
+  border-bottom: 1px solid #cec3bf;
+}
+.syllabus-topics .actions {
+  flex-wrap: wrap;
+}
+.syllabus-manager select,
+.teacher-workspace input {
+  min-width: 0;
+  max-width: 100%;
+}
+.pupil-teacher {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pupil-lesson-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin: 1rem 0 1.25rem;
+}
+.pupil-lesson-teacher {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 1 180px;
+  min-width: 0;
+  text-align: center;
+}
+.pupil-lesson-teacher .teacher-avatar {
+  width: 112px;
+  height: 112px;
+  font-size: 3rem;
+}
+.pupil-lesson-teacher p {
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.pupil-lesson-heading {
+  min-width: 0;
+  text-align: right;
+}
+.teacher-lesson-title,
+.pupil-lesson-heading h1 {
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+}
+.pupil-lesson-heading h1 {
+  margin: 0 0 0.6rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.pupil-lesson-heading p {
+  margin: 0;
+  font-weight: 400;
+}
+main:has(.pupil-lesson-header) {
+  margin-top: 1.5rem;
+}
+.teacher-lesson-notes.reading-page {
+  width: 100%;
+  max-width: none;
+  min-height: 50vh;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+@media (max-width: 600px) {
+  .pupil-lesson-header {
+    gap: 1rem;
+    align-items: flex-start;
+  }
+  .pupil-lesson-teacher {
+    flex-basis: 96px;
+    flex-shrink: 0;
+  }
+  .pupil-lesson-teacher .teacher-avatar {
+    width: 88px;
+    height: 88px;
+  }
+  .pupil-lesson-heading h1 {
+    font-size: clamp(1.15rem, 4vw, 1.5rem);
+  }
+}
+.teacher-avatar {
+  overflow: hidden;
+  background: #f6e6df;
+  border: 1px solid #e2d4cf;
+  color: #8e4260;
+}
+.teacher-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.teacher-profile > .teacher-avatar {
+  width: 5.5rem;
+  height: 5.5rem;
+  font-size: 2.25rem;
+}
+.teacher-workspace {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.teacher-workspace .teacher-profile {
+  padding: 0.5rem 0 1.25rem;
+  gap: 1.25rem;
+}
+.teacher-profile h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.teacher-profile p {
+  color: #75696d;
+  font-weight: 400;
+}
+.teacher-workspace .profile-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  padding: 1rem 0 1.5rem;
+  gap: 0.5rem;
+  border-bottom: 1px solid #e4dad6;
+  font-size: 1rem;
+}
+.teacher-workspace .classroom-tabs {
+  margin-top: 0.5rem;
+}
+.teacher-workspace .library-lessons {
+  display: block;
+  margin-top: 0.75rem;
+}
+.teacher-workspace .library-lessons > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  padding: 1rem 0.25rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #e5dbd7;
+  border-radius: 0;
+}
+.teacher-workspace .material-icon {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  color: #ba7c62;
+  font-size: 1.8rem;
+}
+.teacher-workspace .library-lesson-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+.teacher-workspace .library-lessons > li > p {
+  grid-column: 2;
+  margin: 0;
+  color: #817277;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.teacher-workspace .library-lesson-actions {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+.teacher-workspace .library-lesson-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.teacher-workspace .library-lesson-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.75rem;
+  background: transparent;
+  color: #79686d;
+  border: none;
+}
+.teacher-workspace .library-lesson-actions button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+.teacher-workspace .lesson-library-layout > .card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 1rem 0;
+}
+.teacher-workspace .library-lesson-title a:first-child {
+  color: #493b40;
+}
+.teacher-workspace .recent-lessons li {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.2rem;
+  padding: 1rem 0;
+}
+.teacher-workspace .recent-lessons a {
+  color: #493b40;
+  text-decoration: none;
+}
+.teacher-workspace .recent-lessons span {
+  color: #817277;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.profile-picture-editor {
+  padding-block: 0.5rem 1.5rem;
+  border-bottom: 1px solid #e5dbd7;
+  margin-bottom: 1.5rem;
+}
+.teacher-profile-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr);
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  align-items: stretch;
+}
+.profile-edit-content {
+  min-width: 0;
+}
+.profile-edit-content > form {
+  max-width: 440px;
+}
+.profile-edit-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: 12px;
+  background: #49333f;
+  color: #fff8f0;
+}
+.profile-edit-intro h3 {
+  margin: 1rem 0;
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.profile-edit-intro p {
+  font-weight: 400;
+  line-height: 1.65;
+  margin: 0;
+  color: #f2e3e8;
+}
+.profile-edit-intro .profile-intro-kicker {
+  color: #f2a4c3;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.profile-intro-details h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+.profile-edit-intro .profile-intro-footer {
+  border-top: 1px solid #795965;
+  padding-top: 1.25rem;
+  color: #f2a4c3;
+  font-size: 0.9rem;
+}
+@media (max-width: 1024px) {
+  .teacher-workspace .teacher-profile {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0.75rem;
+    text-align: center;
+  }
+  .teacher-workspace .teacher-profile h1 {
+    text-align: center;
+  }
+  .teacher-workspace .teacher-profile .actions {
+    justify-content: center;
+  }
+  .teacher-profile-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .profile-edit-content > form {
+    max-width: none;
+    width: 100%;
+  }
+  .profile-edit-intro {
+    order: -1;
+    gap: 1rem;
+  }
+}
+.profile-picture-editor > div > h3 {
+  margin-top: 0;
+}
+.profile-picture-editor p {
+  font-weight: 400;
+  color: #74676c;
+  font-size: 0.9rem;
+}
+.avatar-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 112px));
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+}
+.avatar-choice {
+  text-align: center;
+  min-width: 0;
+  padding: 0.4rem;
+  border: 1px solid #e9deda;
+  border-radius: 12px;
+  background: #fffdfb;
+}
+.avatar-preview {
+  width: 72px;
+  height: 72px;
+  margin: auto;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #f6ebe4;
+}
+.avatar-preview > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-preview .teacher-avatar {
+  width: 70%;
+  height: 70%;
+  font-size: 3rem;
+}
+.caricature-preview {
+  background: #f4e7ef;
+}
+.selected-avatar {
+  background: #edf1e7;
+}
+.avatar-choice h4 {
+  margin: 0.35rem 0;
+  font-size: 0.85rem;
+}
+.avatar-choice p {
+  margin: 0.25rem 0 0.75rem;
+}
+.avatar-choice button {
+  padding: 0.45rem 0.6rem;
+  font-size: 0.8rem;
+  margin: 0;
+}
+.profile-picture-editor .checkbox-label {
+  font-weight: 400;
+  align-items: flex-start;
+}
+.create-caricature {
+  padding: 0.5rem 0;
+}
+.create-caricature > label {
+  width: fit-content;
+  max-width: 100%;
+}
+.create-caricature select {
+  width: 210px;
+  max-width: 100%;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+}
+.profile-picture-editor form fieldset {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 240px) max-content;
+  max-width: 360px;
+  min-width: 0;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.profile-picture-editor form fieldset > label {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.profile-picture-editor form fieldset > p {
+  display: none;
+}
+.profile-picture-editor form button {
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  height: 36px;
+  align-self: end;
+}
+.profile-picture-editor input[type='file'] {
+  padding: 0.35rem;
+  width: 100%;
+  height: 36px;
+  max-width: 100%;
+}
+.profile-picture-editor p {
+  margin-block: 0.35rem;
+}
+.picture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.picture-actions button {
+  margin: 0;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8rem;
+}
+.picture-actions .secondary-action:hover:not(:disabled) {
+  background: white;
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 #c76a93;
+}
+.text-action,
+.guided-lesson button.text-action,
+.text-action:hover:not(:disabled) {
+  display: inline;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  color: #85254c;
+  font-weight: 600;
+}
+.text-action:hover:not(:disabled) {
+  color: var(--ink);
+}
+.success-notice {
+  background: #e4f3e8;
+  color: #205c35;
+  border-left: 3px solid #39804c;
+  border-radius: 5px;
+  padding: 0.85rem 1rem;
+}
+@media (max-width: 600px) {
+  .teacher-profile > .teacher-avatar {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+  .teacher-workspace .profile-counts {
+    font-size: 0.85rem;
+  }
+  .avatar-choices {
+    gap: 0.4rem;
+  }
+  .avatar-choice {
+    padding: 0.4rem;
+  }
+  .avatar-choice h4,
+  .avatar-choice p {
+    font-size: 0.75rem;
+  }
+  .avatar-choice button {
+    font-size: 0.7rem;
+    padding: 0.3rem;
+  }
+  .avatar-preview .teacher-avatar {
+    font-size: 1.8rem;
+  }
+  .teacher-workspace .library-lessons > li {
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+  }
+  .teacher-workspace .library-lesson-actions {
+    font-size: 0.75rem;
+    gap: 0.5rem;
+  }
+}
+@media (max-width: 600px) {
+  .library-filters {
+    grid-template-columns: 1fr;
+  }
+  .teacher-profile .actions {
+    margin: 0;
+  }
+  .teacher-profile .actions > button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.35rem 0;
+    text-align: center;
+  }
+  .syllabus-topics > li {
+    padding: 0.6rem 0;
+  }
 }

@@ -1,4 +1,5 @@
-import { publicUser, auth } from '../src/http.js'
+import { publicUser, auth, teacher, text } from '../src/http.js'
+import { z } from 'zod'
 import { type Request, type Response } from 'express'
 import { db } from '../model/db.js'
 
@@ -21,8 +22,41 @@ export function createDashboardController() {
         user.role === 'TEACHER'
           ? await db.subject.count({ where: { teacherId: user.id } })
           : null,
+      lessonCount:
+        user.role === 'TEACHER'
+          ? await db.lesson.count({
+              where: { teacherId: user.id, status: { not: 'ARCHIVED' } },
+            })
+          : null,
+      pupilCount:
+        user.role === 'TEACHER'
+          ? (
+              await db.enrollment.findMany({
+                where: {
+                  status: 'ACTIVE',
+                  pupil: { status: 'ACTIVE' },
+                  classroom: classrooms,
+                },
+                distinct: ['pupilId'],
+                select: { pupilId: true },
+              })
+            ).length
+          : null,
     })
   }
 
-  return { dashboard }
+  const profile = async (req: Request, res: Response) => {
+    const user = teacher(res)
+    const input = z
+      .object({
+        displayName: text,
+        designation: z.string().trim().max(120).default(''),
+        teachingSubjects: z.string().trim().max(500).default(''),
+      })
+      .parse(req.body)
+    res.json(
+      publicUser(await db.user.update({ where: { id: user.id }, data: input })),
+    )
+  }
+  return { dashboard, profile }
 }

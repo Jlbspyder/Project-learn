@@ -19,6 +19,7 @@ dist
 dist-ssr
 *.local
 README-private.md
+LEARN_TEACHER_LED_REDESIGN.md
 docs/
 
 # Editor directories and files

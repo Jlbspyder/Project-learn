@@ -10,9 +10,11 @@ const formats = [
 export function Recorder({
   upload,
   busy,
+  onPendingChange,
 }: {
   upload: (blob: Blob, name: string, durationMs?: number) => Promise<void>
   busy: boolean
+  onPendingChange?: (pending: boolean) => void
 }) {
   const recorder = useRef<MediaRecorder | null>(null)
   const stream = useRef<MediaStream | null>(null)
@@ -24,6 +26,11 @@ export function Recorder({
     durationMs: number
   } | null>(null)
   const [error, setError] = useState<unknown>(null)
+  useEffect(() => {
+    onPendingChange?.(
+      !!recording || ['requesting', 'recording', 'paused'].includes(state),
+    )
+  }, [recording, state, onPendingChange])
   useEffect(() => {
     if (!recording && state !== 'recording' && state !== 'paused') return
     const warn = (event: BeforeUnloadEvent) => {
@@ -172,6 +179,7 @@ export function Recorder({
       <div className="actions">
         {!active && (
           <button
+            type="button"
             disabled={busy || state === 'requesting' || !!recording}
             onClick={() => void start()}
           >
@@ -183,6 +191,7 @@ export function Recorder({
         {active && (
           <>
             <button
+              type="button"
               onClick={() =>
                 state === 'paused'
                   ? recorder.current?.resume()
@@ -191,7 +200,7 @@ export function Recorder({
             >
               {state === 'paused' ? 'Resume recording' : 'Pause recording'}
             </button>
-            <button onClick={() => recorder.current?.stop()}>
+            <button type="button" onClick={() => recorder.current?.stop()}>
               Stop recording
             </button>
           </>
@@ -207,6 +216,7 @@ export function Recorder({
           <audio controls src={recording.url} aria-label="Preview recording" />
           <div className="actions">
             <button
+              type="button"
               disabled={busy}
               onClick={async () => {
                 setError(null)
@@ -224,7 +234,11 @@ export function Recorder({
             >
               Save recording
             </button>
-            <button disabled={busy} onClick={() => setRecording(null)}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setRecording(null)}
+            >
               Discard and re-record
             </button>
           </div>

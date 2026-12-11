@@ -6,11 +6,10 @@ async function register(page: Page, email: string, role: string) {
   await page.getByLabel('Account', { exact: true }).selectOption(role)
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Password').fill('Browser-lesson-password!')
-  await page.getByLabel('I am an adult').check()
   await page.getByRole('button', { name: 'Register', exact: true }).click()
   await expect(
     page.getByRole('heading', {
-      name: role === 'TEACHER' ? 'Teaching dashboard' : 'Learning dashboard',
+      name: role === 'TEACHER' ? email.split('@')[0] : 'Learning dashboard',
     }),
   ).toBeVisible()
 }
@@ -97,8 +96,8 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
       .getByRole('heading', { name: 'Lesson details', exact: true })
       .locator('..')
     await createForm
-      .getByRole('combobox', { name: 'Classroom', exact: true })
-      .selectOption(classroom.id)
+      .getByRole('combobox', { name: 'Class level', exact: true })
+      .selectOption('Primary 2')
     await createForm
       .getByRole('combobox', { name: 'Subject', exact: true })
       .selectOption({ label: name })
@@ -107,7 +106,7 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
     await expect(createForm.getByLabel('Lesson notes')).toHaveCount(0)
     await expect(createForm.getByLabel('Teacher instructions')).toHaveCount(0)
     await createForm
-      .getByRole('button', { name: 'Continue', exact: true })
+      .getByRole('button', { name: 'Save lesson', exact: true })
       .click()
     await expect(
       teacher.getByRole('heading', { name: `${name} recording lesson` }),
@@ -138,7 +137,7 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
         .getByRole('button', { name: 'Upload selected file' })
         .click()
       await expect(teacher.getByRole('alert')).toContainText(
-        'Temporary upload failure',
+        'An error occurred. Please try again.',
       )
     }
     await teacher.getByRole('button', { name: 'Upload selected file' }).click()
@@ -235,6 +234,25 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
       .getByRole('link', { name: `${name} recording lesson`, exact: true })
       .click()
     const audio = pupil.getByLabel(`Play ${name}.wav`, { exact: true })
+    await expect(
+      pupil.getByRole('heading', { name: 'About this lesson', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      pupil.getByRole('heading', { name: 'Listen & learn', exact: true }),
+    ).toHaveCount(0)
+    await expect(
+      pupil.getByRole('heading', {
+        name: 'Lesson notes & materials',
+        exact: true,
+      }),
+    ).toHaveCount(0)
+    const material = await pupil
+      .getByRole('region', { name: 'Lesson material', exact: true })
+      .boundingBox()
+    const explore = await pupil
+      .getByRole('heading', { name: 'Explore this lesson', exact: true })
+      .boundingBox()
+    expect(material!.y + material!.height).toBeLessThan(explore!.y)
     await expect
       .poll(() =>
         audio.evaluate((element: HTMLAudioElement) => element.readyState),
