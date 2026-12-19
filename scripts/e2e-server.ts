@@ -16,6 +16,7 @@ process.env.APP_ORIGIN = 'http://localhost:5174'
 process.env.ALLOW_DEMO_PUPIL_REGISTRATION = 'true'
 const mediaRoot = await mkdtemp(join(tmpdir(), 'learn-e2e-media-'))
 process.env.MEDIA_ROOT = mediaRoot
+process.env.OBJECT_STORAGE = 'local'
 await promisify(execFile)(
   process.execPath,
   [
