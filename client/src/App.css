@@ -635,6 +635,59 @@ hr {
 .reader-toolbar label {
   margin-bottom: 0;
 }
+.reader-toolbar .reader-icon-button,
+.reader-options > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+.reader-toolbar .reader-options {
+  position: relative;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+}
+.reader-options > summary {
+  list-style: none;
+}
+.reader-options > summary::-webkit-details-marker {
+  display: none;
+}
+.reader-toolbar .reader-icon-button,
+.reader-toolbar .reader-icon-button:hover:not(:disabled) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.reader-options-panel {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  gap: 1rem;
+  width: 220px;
+  max-width: calc(100vw - 2rem);
+  padding: 1rem;
+  border: 1px solid var(--lesson-border);
+  border-radius: 5px;
+  background: white;
+  box-shadow: 0 4px 16px rgb(20 19 19 / 15%);
+}
+.reader-surface > .reading-page {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
 .reading-page {
   max-width: 800px;
   margin: 0 auto 2rem;
@@ -1104,6 +1157,32 @@ select {
   gap: 0.5rem;
   margin: 1.5rem 0;
 }
+.selected-materials {
+  list-style: none;
+  padding: 0;
+}
+.selected-materials > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.selected-materials .remove-material,
+.selected-materials .remove-material:hover:not(:disabled) {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.5rem;
+  color: var(--muted);
+}
+.selected-materials .remove-material:hover:not(:disabled) {
+  color: #b6376b;
+}
 .workflow-steps button {
   background: white;
   border-color: #dacbd1;
@@ -1559,6 +1638,42 @@ select {
   font-size: 2rem;
   color: #28764b;
 }
+.learning-finished .learning-continue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: auto;
+  min-height: 44px;
+  margin: 0.5rem auto 0;
+  padding: 0.6rem 1rem;
+  border: 1px solid #28764b;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: #236541;
+}
+.learning-finished .learning-continue:hover:not(:disabled) {
+  background: #d6eddf;
+  box-shadow: none;
+}
+.learning-space .learning-next {
+  border: 1px solid #28764b;
+  background: transparent;
+  box-shadow: none;
+  color: #236541;
+}
+.learning-space .learning-next:hover:not(:disabled) {
+  background: #d6eddf;
+  box-shadow: none;
+}
+.learning-space .learning-back:hover:not(:disabled) {
+  background: transparent;
+  box-shadow: none;
+  color: #b6376b;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .learning-footer,
 .tutor-launch .muted {
   font-size: 0.8rem;
@@ -1567,6 +1682,18 @@ select {
 .learning-footer {
   margin: 0.5rem auto;
   width: min(100%, 760px);
+}
+.tutor-launch > .pupil-lesson-material {
+  margin: 0 0 0.75rem;
+}
+.tutor-launch .pupil-lesson-material > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tutor-launch .pupil-lesson-material li {
+  border: 0;
+  padding: 0.25rem 0;
 }
 .tutor-launch .checkbox-label {
   display: flex;
@@ -2334,6 +2461,9 @@ header #main-navigation {
   box-shadow: none;
   color: inherit;
   padding: 0.35rem;
+}
+.tutor-launch .progress-text-action:hover:not(:disabled) {
+  color: #b6376b;
 }
 .progress-filters {
   display: flex;
@@ -3360,4 +3490,169 @@ main:has(.pupil-lesson-header) {
   .syllabus-topics > li {
     padding: 0.6rem 0;
   }
+}
+.interactive-activity {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.interactive-activity label {
+  display: grid;
+  gap: 0.45rem;
+}
+.interactive-activity input,
+.interactive-activity select {
+  width: 100%;
+  min-height: 44px;
+}
+.activity-items,
+.activity-targets,
+.counting-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.activity-items button,
+.activity-targets button {
+  min-height: 44px;
+  min-width: 44px;
+  white-space: normal;
+}
+.activity-items button[aria-pressed='true'] {
+  outline: 3px solid #b6376b;
+}
+.activity-order {
+  padding-left: 1.5rem;
+}
+.activity-order li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.6rem;
+}
+.activity-order li span {
+  flex: 1;
+}
+.activity-diagram {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+.activity-diagram svg {
+  width: 100%;
+  height: 100%;
+}
+.diagram-overlay {
+  position: absolute;
+  inset: 0;
+}
+.region-diagram button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 44px;
+  max-width: 45%;
+  font-size: 0.85rem;
+}
+.region-diagram button[aria-pressed='true'] {
+  background: #f4bad0;
+}
+.drawing-canvas {
+  width: min(100%, 380px);
+  aspect-ratio: 1;
+  border: 2px solid #df9bb7;
+  border-radius: 16px;
+  touch-action: none;
+}
+.counting-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 160px;
+  border: 2px dashed #df9bb7;
+  border-radius: 12px;
+  padding: 0.4rem;
+}
+.counting-group .learning-visual {
+  width: 45px;
+  min-width: 0;
+}
+.interactive-activity :focus-visible {
+  outline: 3px solid #a82a61;
+  outline-offset: 3px;
+}
+.guided-lesson .workbench-toolbar {
+  padding-bottom: 0;
+}
+.guided-lesson .workbench-generation-options {
+  margin: 0;
+  padding: 0.25rem 0 0;
+  border-bottom: 0;
+}
+.workbench-generation-options > summary {
+  margin: 0;
+  padding-bottom: 0.25rem;
+}
+.guided-lesson .question-settings-link,
+.guided-lesson .question-settings-link:hover:not(:disabled) {
+  display: inline;
+  min-height: 0;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.lesson-workbench > .transcript-review-panel {
+  margin-top: 0;
+  padding-top: 0.75rem;
+  min-height: 0;
+}
+.transcript-review-panel h2 {
+  margin-bottom: 0.5rem;
+}
+.transcript-review-panel .review-instructions,
+.transcript-review-panel .source-review,
+.transcript-review-panel .source-review details {
+  margin-block: 0;
+  padding-block: 0.4rem;
+}
+.transcript-review-panel summary {
+  margin-bottom: 0;
+}
+.transcript-review-panel .source-review[open] > summary {
+  margin-bottom: 0.5rem;
+}
+.reviewed-text-field > p {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+.reviewed-text-editor {
+  background: #fffaf4;
+  color: #231e20;
+  border: 1px solid #bcaeb3;
+  border-radius: 8px;
+  padding: 1rem;
+  max-height: 65vh;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  font: inherit;
+  text-align: left;
+}
+.reviewed-text-editor:focus-visible {
+  outline: 3px solid #b6376b;
+  outline-offset: 2px;
+}
+.reviewed-text-editor > [data-source-segment]:empty {
+  display: none;
+}
+.reviewed-text-editor[aria-disabled='true'] {
+  opacity: 0.7;
 }

@@ -107,7 +107,7 @@ test('synthetic pupil learns with visuals, checks answers, retries, follows up a
   const page = await pupil.newPage()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/pupil/lessons/${assignment.id}`)
-  await page.getByLabel('I’m testing with synthetic lesson data.').check()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.getByRole('button', { name: 'Let’s practise' }).click()
   await page
     .getByRole('button', {
@@ -227,6 +227,20 @@ test('synthetic pupil learns with visuals, checks answers, retries, follows up a
   await page.getByRole('button', { name: 'Four', exact: true }).click()
   await page.getByRole('button', { name: 'Check', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Well done!' })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Keep learning', exact: true }),
+  ).toBeVisible()
+  const nextQuestion = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/ask') && response.request().method() === 'POST',
+  )
+  await page.getByRole('button', { name: 'Keep learning', exact: true }).click()
+  expect((await nextQuestion).ok()).toBe(true)
+  await expect(
+    page.getByRole('heading', { name: 'Equal parts matter' }),
+  ).toBeVisible()
+  await expect(page.locator('.learning-finished')).toHaveCount(0)
   await teacher.close()
   await pupil.close()
 })

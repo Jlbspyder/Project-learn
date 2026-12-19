@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { FaExpand, FaCompress, FaEllipsisH } from 'react-icons/fa'
 import { api, useSession } from '../../api'
 import type { Asset, Lesson } from '../../lesson-api'
 import { AudioPlayer } from '../AudioPlayer'
@@ -164,6 +165,9 @@ export function MaterialReader() {
           </h1>
           <div className="reader-toolbar">
             <button
+              className="reader-icon-button"
+              aria-label={expanded ? 'Exit full screen' : 'Expand reader'}
+              title={expanded ? 'Exit full screen' : 'Expand reader'}
               onClick={() => {
                 if (expanded) {
                   setExpanded(false)
@@ -175,62 +179,71 @@ export function MaterialReader() {
                 }
               }}
             >
-              {expanded ? 'Exit full screen' : 'Expand reader'}
+              {expanded ? (
+                <FaCompress aria-hidden="true" />
+              ) : (
+                <FaExpand aria-hidden="true" />
+              )}
             </button>
-            <span>Reading view</span>
-            <a
-              href={`/api/assets/${id}/content?view=1`}
-              target="_blank"
-              rel="noreferrer"
+            <details
+              className="reader-options"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.currentTarget.open = false
+                  event.currentTarget.querySelector('summary')?.focus()
+                }
+              }}
             >
-              Open original in new tab
-            </a>
-            <a href={`/api/assets/${id}/content`} download={value.originalName}>
-              Download original
-            </a>
-            {(value.mimeType === 'text/plain' || isWord) && (
-              <label>
-                Text size
-                <select
-                  value={fontSize}
-                  onChange={(event) => setFontSize(Number(event.target.value))}
+              <summary aria-label="Reader options" title="Reader options">
+                <FaEllipsisH aria-hidden="true" />
+              </summary>
+              <div className="reader-options-panel">
+                {(value.mimeType === 'text/plain' || isWord) && (
+                  <label>
+                    Text size
+                    <select
+                      value={fontSize}
+                      onChange={(event) =>
+                        setFontSize(Number(event.target.value))
+                      }
+                    >
+                      {[16, 20, 24, 28].map((size) => (
+                        <option key={size} value={size}>
+                          {size}px
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {value.mimeType.startsWith('image/') && (
+                  <label>
+                    Image zoom
+                    <select
+                      value={zoom}
+                      onChange={(event) => setZoom(Number(event.target.value))}
+                    >
+                      {[75, 100, 125, 150, 200].map((size) => (
+                        <option key={size} value={size}>
+                          {size}%
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <a
+                  href={`/api/assets/${id}/content`}
+                  download={value.originalName}
                 >
-                  {[16, 20, 24, 28].map((size) => (
-                    <option key={size} value={size}>
-                      {size}px
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {value.mimeType.startsWith('image/') && (
-              <label>
-                Image zoom
-                <select
-                  value={zoom}
-                  onChange={(event) => setZoom(Number(event.target.value))}
-                >
-                  {[75, 100, 125, 150, 200].map((size) => (
-                    <option key={size} value={size}>
-                      {size}%
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+                  Download original
+                </a>
+              </div>
+            </details>
           </div>
           {value.mimeType === 'application/pdf' && (
             <PdfReader
               assetId={id!}
               initialPage={Number(search.get('page')) || 1}
             />
-          )}
-          {isWord && (
-            <p>
-              Word reading view shows document text. For original page layout,
-              tables and embedded pictures, download the original or upload a
-              PDF.
-            </p>
           )}
           {(value.mimeType === 'text/plain' || isWord) && (
             <article

@@ -1,6 +1,5 @@
-import { readFile } from 'node:fs/promises'
 import { db } from '../model/db.js'
-import { objectPath } from '../src/storage.js'
+import { readObject } from '../src/storage.js'
 import { assertLiveAccess, positiveSetting } from './access.js'
 import { reserveCall } from './spending.js'
 import { HttpError } from '../src/http.js'
@@ -35,7 +34,7 @@ export const generateAvatar: AvatarGenerator = async (
       503,
       'Caricature generation is not available right now. Please use your photo instead.',
     )
-  const photo = await readFile(objectPath(photoKey))
+  const photo = await readObject(photoKey)
   const usage = await reserveCall(
     { ownerId, jobId: ownerId },
     'teacher_avatar',

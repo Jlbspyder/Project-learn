@@ -81,6 +81,7 @@ export async function assignmentAccess(res: Response, value: unknown) {
     where: {
       id: id.parse(value),
       status: 'ACTIVE',
+      lessonVersion: { lesson: { status: { in: ['PUBLISHED', 'ARCHIVED'] } } },
       classroom: {
         status: 'ACTIVE',
         ...(user.role === 'TEACHER'
@@ -400,6 +401,9 @@ export function createLessonController() {
         where: {
           classroomId,
           status: 'ACTIVE',
+          lessonVersion: {
+            lesson: { status: { in: ['PUBLISHED', 'ARCHIVED'] } },
+          },
           classroom: {
             status: 'ACTIVE',
             ...(user.role === 'TEACHER'

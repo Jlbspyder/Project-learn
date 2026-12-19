@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express'
 import { db } from '../model/db.js'
 import { auth, id, fail } from '../src/http.js'
-import { objectPath } from '../src/storage.js'
+import { sendObject } from '../src/storage.js'
 
 async function authorizedAsset(req: Request, res: Response) {
   const asset = await db.asset.findUnique({
@@ -15,7 +15,10 @@ async function authorizedAsset(req: Request, res: Response) {
       (await db.assignment.findFirst({
         where: {
           status: 'ACTIVE',
-          lessonVersion: { assetIds: { has: asset.id } },
+          lessonVersion: {
+            assetIds: { has: asset.id },
+            lesson: { status: { in: ['PUBLISHED', 'ARCHIVED'] } },
+          },
           classroom: {
             status: 'ACTIVE',
             enrollments: { some: { pupilId: user.id, status: 'ACTIVE' } },
@@ -57,28 +60,27 @@ export async function streamAsset(req: Request, res: Response) {
     `${asset.kind === 'AUDIO' || inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(asset.originalName)}`,
   )
   // Express sendFile implements HEAD, byte ranges (206/416) and streaming backpressure.
-  res.sendFile(
-    objectPath(asset.storageKey),
-    { cacheControl: false, lastModified: false, acceptRanges: true },
-    (error) => {
-      if (
-        error &&
-        'status' in error &&
-        error.status === 416 &&
-        !res.headersSent
-      ) {
-        res.status(416).end()
-        return
-      }
-      if (error && !res.headersSent)
-        res.status(404).json({
-          error: {
-            message: 'Stored file unavailable. Contact your teacher.',
-          },
-        })
-      else if (error) res.destroy()
-    },
-  )
+  try {
+    await sendObject(req, res, asset.storageKey)
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'status' in error &&
+      error.status === 416 &&
+      !res.headersSent
+    ) {
+      res.status(416).end()
+      return
+    }
+    if (error && !res.headersSent)
+      res.status(404).json({
+        error: {
+          message: 'Stored file unavailable. Contact your teacher.',
+        },
+      })
+    else if (error) res.destroy()
+  }
 }
 
 export async function readAssetText(req: Request, res: Response) {

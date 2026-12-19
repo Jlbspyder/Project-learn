@@ -3,7 +3,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { z } from 'zod'
 import { db } from '../model/db.js'
 import { auth, teacher, id, fail, publicUser, audit } from '../src/http.js'
-import { putObject, deleteObject, objectPath } from '../src/storage.js'
+import { putObject, deleteObject, sendObject } from '../src/storage.js'
 import {
   avatarConfigured,
   generateAvatar,
@@ -361,7 +361,8 @@ export function createAvatarController(generator?: AvatarGenerator) {
               ? user.avatarCharacterKey
               : user.avatarCaricatureKey
       if (!key) fail(404, 'Picture not found')
-      res.type('image/png').sendFile(objectPath(key))
+      res.type('image/png')
+      await sendObject(req, res, key)
     },
     async selected(req: Request, res: Response) {
       const viewer = auth(res).user,
@@ -392,7 +393,8 @@ export function createAvatarController(generator?: AvatarGenerator) {
               ? user.avatarCharacterKey
               : null
       if (!key) fail(404, 'Picture not found')
-      res.type('image/png').sendFile(objectPath(key))
+      res.type('image/png')
+      await sendObject(req, res, key)
     },
   }
 }

@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api'
 import { ActionForm, ErrorMessage, Field } from '../ui'
+import { ReviewedTextEditor } from '../ReviewedTextEditor'
+import { reviewedSegments } from '../../source-review-text'
 import type {
   Workspace,
   ReviewContent,
@@ -207,9 +209,10 @@ export function ProcessingWorkspace({
                 ))}
             </nav>
             {guided && (
-              <details>
+              <details className="workbench-generation-options">
                 <summary>Advanced generation options</summary>
                 <button
+                  className="question-settings-link"
                   disabled={!knowledge || locked || pending}
                   onClick={() => setTab('generate')}
                 >
@@ -228,7 +231,7 @@ export function ProcessingWorkspace({
             <p className="notice">
               Live preparation is unavailable for this account or server. Your
               saved files and manual review remain available. Live AI requires
-              an approved test account and an available allowance.
+              an active account and an available allowance.
             </p>
           )}
           <section className="workbench-panel" hidden={tab !== 'materials'}>
@@ -341,44 +344,53 @@ export function ProcessingWorkspace({
                 </div>
               )}
               <section
-                className="workbench-panel"
+                className="workbench-panel transcript-review-panel"
                 hidden={tab !== 'transcripts'}
               >
                 <h2>Review transcripts & materials</h2>
-                <p>
-                  {guided
-                    ? 'Read each source and save any corrections before generating your lesson review. You can confirm unchanged sources together above.'
-                    : 'Save each source after checking it.'}{' '}
-                  Corrected text is separate from the original machine
-                  transcript. Changing sources clears derived content in this
-                  draft.
-                </p>
-                <label>
-                  Original recording
-                  <select
-                    value={audio?.id ?? ''}
-                    onChange={(e) =>
-                      setAudio(
-                        e.target.value
-                          ? { id: e.target.value, startMs: 0 }
-                          : null,
-                      )
-                    }
-                  >
-                    <option value="">Choose a recording</option>
-                    {value.assets
-                      .filter(
-                        (a) =>
-                          a.kind === 'AUDIO' &&
-                          selectedVersion?.assetIds.includes(a.id),
-                      )
-                      .map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.originalName}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                <details className="review-instructions">
+                  <summary>Review guidance</summary>
+                  <p>
+                    {guided
+                      ? 'Read each source and save any corrections before generating your lesson review. You can confirm unchanged sources together above.'
+                      : 'Save each source after checking it.'}{' '}
+                    Corrected text is separate from the original machine
+                    transcript. Changing sources clears derived content in this
+                    draft.
+                  </p>
+                </details>
+                {value.assets.some(
+                  (asset) =>
+                    asset.kind === 'AUDIO' &&
+                    selectedVersion?.assetIds.includes(asset.id),
+                ) && (
+                  <label>
+                    Original recording
+                    <select
+                      value={audio?.id ?? ''}
+                      onChange={(e) =>
+                        setAudio(
+                          e.target.value
+                            ? { id: e.target.value, startMs: 0 }
+                            : null,
+                        )
+                      }
+                    >
+                      <option value="">Choose a recording</option>
+                      {value.assets
+                        .filter(
+                          (a) =>
+                            a.kind === 'AUDIO' &&
+                            selectedVersion?.assetIds.includes(a.id),
+                        )
+                        .map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.originalName}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 {audio && (
                   <audio
                     key={audio.id}
@@ -827,8 +839,10 @@ function SourceReview({
   references: (ids: string[]) => React.ReactNode
   save: (data: FormData) => Promise<void>
 }) {
+  const editor = useRef<HTMLDivElement>(null)
+  const [saving, setSaving] = useState(false)
   return (
-    <details>
+    <details className="source-review">
       <summary>
         {source.name} ·{' '}
         {source.error
@@ -837,33 +851,52 @@ function SourceReview({
             ? 'Reviewed'
             : 'Needs review'}
       </summary>
-      <details>
-        <summary>How this text was prepared</summary>
-        <p>{source.method}</p>
-      </details>
       {source.error ? (
         <ErrorMessage error={source.error} />
       ) : (
         <fieldset disabled={disabled}>
-          <ActionForm label="Save" submit={save}>
-            {source.segments.map((segment) => (
-              <div key={segment.id}>
-                {references([segment.id])}
-                <details>
-                  <summary>Original machine extraction</summary>
+          <ActionForm
+            label="Save"
+            submit={async (data) => {
+              if (!editor.current) return
+              setSaving(true)
+              try {
+                const segments = reviewedSegments(
+                  editor.current,
+                  source.segments.map((segment) => segment.id),
+                )
+                if (segments.some((segment) => segment.text.length > 20000))
+                  throw new Error(
+                    'This section is too long. Shorten the reviewed text before saving.',
+                  )
+                for (const segment of segments)
+                  data.set(segment.id, segment.text)
+                await save(data)
+              } finally {
+                setSaving(false)
+              }
+            }}
+          >
+            <ReviewedTextEditor
+              source={source}
+              disabled={disabled || saving}
+              editorRef={editor}
+            />
+            <details>
+              <summary>How this text was prepared</summary>
+              <p>{source.method}</p>
+            </details>
+            <details>
+              <summary>
+                Original machine extraction and source references
+              </summary>
+              {source.segments.map((segment) => (
+                <div key={segment.id}>
+                  {references([segment.id])}
                   <p className="lesson-text">{segment.originalText}</p>
-                </details>
-                <label>
-                  Reviewed text
-                  <textarea
-                    name={segment.id}
-                    defaultValue={segment.correctedText ?? segment.originalText}
-                    rows={4}
-                    maxLength={20000}
-                  />
-                </label>
-              </div>
-            ))}
+                </div>
+              ))}
+            </details>
           </ActionForm>
         </fieldset>
       )}

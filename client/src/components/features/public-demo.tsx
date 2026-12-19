@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import type { Visual } from '../../../../server/intelligence/tutor-contracts'
 import { LearningVisual } from '../LearningVisual'
 
-// Original, fixed demonstration material. These are NOT responses to visitor prompts.
 const lessons: {
   title: string
   subject: string
@@ -77,20 +76,12 @@ export function PublicDemo() {
   }
   return (
     <section className="public-demo">
-      <p className="eyebrow">Prepared demonstration · No live AI</p>
+      <p className="eyebrow">Prepared demonstration</p>
       <h1>{teacher ? 'Try teaching with Learn' : 'Try learning with Learn'}</h1>
       <p>
         Explore original sample lessons and prepared tutor replies. Your choices
-        are checked in your browser; nothing here sends an AI request or
-        publishes real classroom work.
+        are checked in your browser.
       </p>
-      {teacher && (
-        <p>
-          <a className="primary-link" href="/teacher">
-            Open teacher profile
-          </a>
-        </p>
-      )}
       <nav aria-label="Demonstration role">
         <Link to="/demo/teacher">Teacher preview</Link>
         <Link to="/demo/pupil">Student preview</Link>
@@ -201,10 +192,6 @@ export function PublicDemo() {
           </div>
         )}
       </article>
-      <p>
-        Live AI is reserved for approved test accounts. Creating an account does
-        not unlock live AI.
-      </p>
       <p>
         <a href={teacher ? '/teacher' : '/pupil'}>
           Open your own {teacher ? 'teaching' : 'learning'} workspace

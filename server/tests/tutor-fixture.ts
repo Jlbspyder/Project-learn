@@ -1,4 +1,5 @@
 import type { IntelligenceProvider } from '../intelligence/provider.js'
+import { activityFixture, activityTypes } from './activities-fixture.js'
 import {
   tutorReplySchema,
   type TutorReply,
@@ -18,6 +19,21 @@ export function fixtureReply(prompt: string): TutorReply {
   const picture = /picture|animal/i.test(question)
   const text = /text choice/i.test(question)
   const sourceIds = [context.evidence[0].id]
+  const kind = activityTypes.find((type) => question === `Activity ${type}`)
+  if (kind)
+    return tutorReplySchema.parse({
+      blocks: [
+        {
+          type: 'text',
+          title: 'Explore your lesson',
+          text: 'Try the activity using the lesson material.',
+          origin: 'LESSON',
+          sourceIds,
+        },
+      ],
+      activity: activityFixture(kind, sourceIds),
+      safety: 'OK',
+    })
   if (picture)
     return tutorReplySchema.parse({
       blocks: [

@@ -187,7 +187,7 @@ export function createProcessingController() {
         objectives: [],
         questions: [],
         warnings: [
-          'Source content changed. Generate or add grounded material again.',
+          'Source content changed. Previous derived content was cleared; review the saved material before publishing. Generating new content is optional.',
         ],
       }
       res.json(

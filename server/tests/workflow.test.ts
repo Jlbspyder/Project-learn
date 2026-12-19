@@ -888,6 +888,76 @@ it('replaces a saved photo on an older profile whose revision field is missing',
   ).body
   expect(again.user.avatarRevision).toBe(2)
 })
+it('publishes reviewed source material without a second AI generation', async () => {
+  const { classroom, lesson } = await draft('Reviewed sources only')
+  await send(teacher, `/lessons/${lesson.id}/workflow/prepare`, {
+    revision: lesson.revision,
+    writtenOnly: true,
+  }).expect(202)
+  let review = await db.lessonKnowledge.findFirstOrThrow({
+    where: { lessonId: lesson.id },
+  })
+  // Preparation alone must not count as teacher review.
+  const sources = (
+    await import('../intelligence/contracts.js')
+  ).sourcesSchema.parse(review.sources)
+  await db.lessonKnowledge.update({
+    where: { id: review.id },
+    data: { sources: sources.map((s) => ({ ...s, reviewed: false })) },
+  })
+  const publication = () => ({
+    knowledgeId: review.id,
+    revision: review.revision,
+    classroomId: classroom.id,
+    reviewed: true,
+    acknowledgeWarnings: true,
+  })
+  await send(
+    teacher,
+    `/lessons/${lesson.id}/workflow/publish`,
+    publication(),
+  ).expect(400)
+  for (const [sourceIndex, source] of sources.entries()) {
+    await send(
+      teacher,
+      `/knowledge/${review.id}/sources`,
+      {
+        revision: review.revision,
+        sourceIndex,
+        segments: source.segments.map((segment) => ({
+          id: segment.id,
+          text: segment.correctedText ?? segment.originalText,
+        })),
+      },
+      'put',
+    ).expect(200)
+    review = await db.lessonKnowledge.findUniqueOrThrow({
+      where: { id: review.id },
+    })
+  }
+  expect(review.content).toMatchObject({ summary: [], questions: [] })
+  const jobs = await db.processingJob.count({ where: { lessonId: lesson.id } })
+  await send(
+    teacher,
+    `/lessons/${lesson.id}/workflow/publish`,
+    publication(),
+  ).expect(200)
+  expect(
+    (await db.lessonKnowledge.findUniqueOrThrow({ where: { id: review.id } }))
+      .status,
+  ).toBe('APPROVED')
+  expect(await db.processingJob.count({ where: { lessonId: lesson.id } })).toBe(
+    jobs,
+  )
+  expect(
+    await db.assignment.count({
+      where: {
+        classroomId: classroom.id,
+        lessonVersionId: review.lessonVersionId,
+      },
+    }),
+  ).toBe(1)
+})
 it('publishes a text-only lesson without live AI access, recordings, questions or processing jobs', async () => {
   const { classroom, lesson } = await draft('Text without AI')
   const approved = process.env.AI_TEST_USER_IDS

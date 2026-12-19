@@ -101,51 +101,81 @@ afterAll(async () => {
   await mongo?.stop()
 })
 
-it('denies guests and new accounts on every paid route, even when registration supplied a fake entitlement', async () => {
+it('allows live AI in a guest workspace without registration and preserves usage limits', async () => {
+  const http = vi
+    .fn()
+    .mockImplementation(() =>
+      Promise.resolve(new Response(JSON.stringify(payload))),
+    )
+  vi.stubGlobal('fetch', http)
+  process.env.AI_USER_DAILY_REQUEST_LIMIT = '1'
+  expect((await guest.agent.get('/api/ai/access')).body.allowed).toBe(true)
+  const context = { ownerId: guest.id, jobId: guest.id }
+  await expect(
+    provider.reason(schema, 'Synthetic guest lesson', context),
+  ).resolves.toMatchObject({ ok: true })
+  await expect(
+    provider.reason(schema, 'Another guest lesson', context),
+  ).rejects.toMatchObject({ status: 429 })
+  expect(http).toHaveBeenCalledOnce()
+  expect(await db.aIUsage.count()).toBe(1)
+})
+it('blocks inactive guests and unauthenticated paid requests', async () => {
   const http = vi.fn()
   vi.stubGlobal('fetch', http)
-  const id = '111111111111111111111111'
-  for (const account of [ordinary, guest]) {
-    for (const path of [
-      `/lessons/${id}/workflow/prepare`,
-      `/lessons/${id}/workflow/generate`,
-      `/lessons/${id}/processing`,
-      `/knowledge/${id}/generate`,
-      `/jobs/${id}/retry`,
-      `/tutor/${id}/ask`,
-      '/profile/avatar/generate',
-    ]) {
-      await account.agent
-        .post(`/api${path}`)
-        .set('Origin', origin)
-        .set('X-CSRF-Token', account.csrf)
-        .send({})
-        .expect(403)
-    }
+  await supertest(app)
+    .post('/api/profile/avatar/generate')
+    .set('Origin', origin)
+    .send({})
+    .expect(401)
+  await db.user.update({
+    where: { id: guest.id },
+    data: { status: 'INACTIVE' },
+  })
+  try {
+    await expect(
+      provider.reason(schema, 'Synthetic', {
+        ownerId: guest.id,
+        jobId: guest.id,
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+    expect(http).not.toHaveBeenCalled()
+  } finally {
+    await db.user.update({
+      where: { id: guest.id },
+      data: { status: 'ACTIVE' },
+    })
   }
-  expect((await ordinary.agent.get('/api/ai/access')).body.allowed).toBe(false)
-  process.env.AI_TEST_USER_IDS += `,${guest.id}`
-  await expect(
-    provider.reason(schema, 'synthetic', {
-      ownerId: guest.id,
-      jobId: guest.id,
-    }),
-  ).rejects.toMatchObject({ status: 403 })
-  await expect(
-    provider.reason(schema, 'synthetic', {
-      ownerId: ordinary.id,
-      jobId: ordinary.id,
-    }),
-  ).rejects.toMatchObject({ status: 403 })
+})
+it('keeps all real provider operations paused with AI disabled', async () => {
+  process.env.AI_ENABLED = 'false'
+  const http = vi.fn()
+  vi.stubGlobal('fetch', http)
+  await expect(call()).rejects.toThrow(/disabled/)
   await expect(
     provider.transcribe(Buffer.from('synthetic'), 1000, {
       ownerId: ordinary.id,
       jobId: ordinary.id,
     }),
-  ).rejects.toMatchObject({ status: 403 })
-  expect(await db.processingJob.count()).toBe(0)
-  expect(await db.aIUsage.count()).toBe(0)
+  ).rejects.toThrow(/disabled/)
+  const { generateAvatar } = await import('../intelligence/avatar.js')
+  await expect(
+    generateAvatar(ordinary.id, '0'.repeat(48)),
+  ).rejects.toMatchObject({ status: 503 })
   expect(http).not.toHaveBeenCalled()
+  expect(await db.aIUsage.count()).toBe(0)
+})
+it('allows registered accounts to use live AI without being allowlisted', async () => {
+  const http = vi.fn().mockResolvedValue(new Response(JSON.stringify(payload)))
+  vi.stubGlobal('fetch', http)
+  expect((await ordinary.agent.get('/api/ai/access')).body.allowed).toBe(true)
+  await expect(
+    provider.reason(schema, 'synthetic', {
+      ownerId: ordinary.id,
+      jobId: ordinary.id,
+    }),
+  ).resolves.toMatchObject({ ok: true })
+  expect(http).toHaveBeenCalledOnce()
 })
 it('rejects a legacy $2 reservation against a reduced deployment budget without calling the provider', async () => {
   process.env.AI_MAX_CALL_USD = '2'
@@ -284,7 +314,14 @@ it('rejects invalid or undersized per-call settings and revoked accounts before 
   process.env.AI_MAX_CALL_USD = 'NaN'
   await expect(call()).rejects.toMatchObject({ status: 503 })
   process.env.AI_MAX_CALL_USD = '0.1'
-  process.env.AI_TEST_USER_IDS = ''
+  await db.user.update({
+    where: { id: approved.id },
+    data: { status: 'INACTIVE' },
+  })
   await expect(call()).rejects.toMatchObject({ status: 403 })
+  await db.user.update({
+    where: { id: approved.id },
+    data: { status: 'ACTIVE' },
+  })
   expect(http).not.toHaveBeenCalled()
 })

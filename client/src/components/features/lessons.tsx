@@ -839,39 +839,39 @@ export function PupilLesson() {
               </p>
             </div>
           </div>
-          <section
-            className="card pupil-lesson-material"
-            aria-label="Lesson material"
-          >
-            {value.lessonVersion.notes && (
-              <div className="lesson-text">{value.lessonVersion.notes}</div>
-            )}
-            {value.assets
-              .filter((a) => a.kind === 'AUDIO')
-              .map((asset) => (
-                <AudioPlayer
-                  key={`${id}-${asset.id}`}
-                  asset={asset}
-                  assignmentId={id}
-                  progress={value.progress.find((p) => p.assetId === asset.id)}
-                />
-              ))}
-            <ul>
+          <TutorLaunch assignmentId={id!}>
+            <section
+              className="pupil-lesson-material"
+              aria-label="Lesson material"
+            >
+              {value.lessonVersion.notes && (
+                <div className="lesson-text">{value.lessonVersion.notes}</div>
+              )}
               {value.assets
-                .filter((a) => a.kind === 'MATERIAL')
+                .filter((a) => a.kind === 'AUDIO')
                 .map((asset) => (
-                  <li key={asset.id}>
-                    <Link to={`/materials/${asset.id}`}>
-                      {fileTitle(asset.originalName)}
-                    </Link>
-                    {asset.extractedText && (
-                      <p>Open this file to read the document.</p>
+                  <AudioPlayer
+                    key={`${id}-${asset.id}`}
+                    asset={asset}
+                    assignmentId={id}
+                    progress={value.progress.find(
+                      (p) => p.assetId === asset.id,
                     )}
-                  </li>
+                  />
                 ))}
-            </ul>
-          </section>
-          <TutorLaunch assignmentId={id!} />
+              <ul>
+                {value.assets
+                  .filter((a) => a.kind === 'MATERIAL')
+                  .map((asset) => (
+                    <li key={asset.id}>
+                      <Link to={`/materials/${asset.id}`}>
+                        {fileTitle(asset.originalName)}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          </TutorLaunch>
           {value.lessonVersion.manualQuestions.length > 0 && (
             <section className="card">
               <h2>Think it through</h2>

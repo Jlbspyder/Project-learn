@@ -327,11 +327,6 @@ export function createWorkflowController() {
         )
       }
       if (
-        !content.summary.length &&
-        !content.questions.some((question) => question.status !== 'REJECTED')
-      )
-        fail(400, 'Add or generate lesson content before publishing.')
-      if (
         (sources.some((source) => source.error) || content.warnings.length) &&
         !input.acknowledgeWarnings
       )

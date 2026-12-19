@@ -40,6 +40,8 @@ export function createApp(
 ) {
   const app = express()
   const production = process.env.NODE_ENV === 'production'
+  if (production && (options.tutorProvider || options.avatarGenerator))
+    throw new Error('Test AI providers cannot be used in production')
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173'
   if (production && !origin.startsWith('https://'))
     throw new Error('Production APP_ORIGIN must use HTTPS')
@@ -146,14 +148,12 @@ export function createApp(
       await assertLiveAccess(res.locals.auth.user.id)
       res.json({
         allowed: true,
-        message:
-          'Approved test account. Live AI remains subject to server allowances.',
+        message: 'Live AI is available, subject to server allowances.',
       })
     } catch {
       res.json({
         allowed: false,
-        message:
-          'Live AI is restricted to approved test accounts. Try the prepared demonstration instead.',
+        message: 'Open an active workspace to use live AI.',
       })
     }
   })
@@ -259,7 +259,7 @@ export function createApp(
   const tutor = createTutorController(options.tutorProvider)
   const tutorLimit = rateLimit({
     windowMs: 60000,
-    limit: 12,
+    limit: options.requestLimit ?? 12,
     message: {
       error: { message: 'Let’s take a moment. Try another question shortly.' },
     },

@@ -89,7 +89,10 @@ test('teacher uploads a private photo, previews and approves a mocked caricature
       const edit = await page
         .getByRole('button', { name: 'Edit', exact: true })
         .boundingBox()
-      expect(edit!.x).toBeCloseTo(actions!.x, 0)
+      expect(edit!.x + edit!.width / 2).toBeCloseTo(
+        actions!.x + actions!.width / 2,
+        0,
+      )
     }
     expect(
       await page.evaluate(

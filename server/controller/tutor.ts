@@ -6,6 +6,11 @@ import { assignmentAccess } from './lesson.js'
 import { json } from '../intelligence/worker.js'
 import { publicReply } from '../intelligence/tutor-contracts.js'
 import {
+  activityAnswerSchema,
+  gradeActivity,
+  validateActivityState,
+} from '../intelligence/activity-grading.js'
+import {
   generateTutorReply,
   tutorLessonContext,
   type TutorTurn,
@@ -35,7 +40,18 @@ async function owned(req: Request, res: Response) {
   })
   if (!session || !active(session))
     fail(404, 'Learning session not found or expired. Open the lesson again.')
-  await assignmentAccess(res, session.assignmentId)
+  const assignment = await assignmentAccess(res, session.assignmentId)
+  if (
+    !(await db.lessonKnowledge.findFirst({
+      where: {
+        id: session.knowledgeId,
+        lessonVersionId: assignment.lessonVersionId,
+        status: 'APPROVED',
+        ownerId: assignment.classroom.teacherId,
+      },
+    }))
+  )
+    fail(404, 'Approved lesson activity not found')
   if (session.busyUntil && session.busyUntil <= new Date()) {
     await db.tutorSession.updateMany({
       where: {
@@ -87,10 +103,14 @@ async function view(session: TutorSession) {
               ? {
                   correct: submission.correct,
                   choiceId: submission.choiceId,
-                  explanation: turn.reply.activity!.explanation,
+                  explanation:
+                    submission.correct === null
+                      ? 'Your exploration has been saved. It is not automatically graded. Discuss what you noticed with your teacher.'
+                      : turn.reply.activity!.explanation,
                 }
               : null,
           hint: turn.hintsUsed ? turn.reply.activity?.hint : null,
+          activityState: turn.activityState ?? null,
           attempts: turn.submissions.length,
           continued: turn.continued,
         }
@@ -110,9 +130,7 @@ export function createTutorController(provider?: IntelligenceProvider) {
   return {
     async open(req: Request, res: Response) {
       enabled(res)
-      const input = z
-        .object({ mode: modeSchema, demoAcknowledged: z.literal(true) })
-        .parse(req.body)
+      const input = z.object({ mode: modeSchema }).parse(req.body)
       const assignment = await assignmentAccess(res, req.params.id)
       const knowledge = await db.lessonKnowledge.findFirst({
         where: {
@@ -298,8 +316,16 @@ export function createTutorController(provider?: IntelligenceProvider) {
       const session = await owned(req, res)
       const input = requestSchema
         .extend({
-          action: z.enum(['CHECK', 'HINT', 'CONTINUE', 'RETRY', 'BACK']),
+          action: z.enum([
+            'CHECK',
+            'HINT',
+            'CONTINUE',
+            'RETRY',
+            'BACK',
+            'SAVE',
+          ]),
           choiceId: z.string().max(30).optional(),
+          answer: activityAnswerSchema.optional(),
         })
         .parse(req.body)
       const existing = await db.tutorRequest.findUnique({
@@ -320,17 +346,44 @@ export function createTutorController(provider?: IntelligenceProvider) {
       if (input.action === 'BACK') {
         if (step === 0) fail(409, 'You are at the first step.')
         step--
+      } else if (input.action === 'SAVE') {
+        if (
+          !atActivity ||
+          turn.continued ||
+          (turn.submissions.length && !turn.retrying)
+        )
+          fail(409, 'This activity is not open for changes.')
+        try {
+          validateActivityState(activity!, input.answer ?? {})
+        } catch (error) {
+          fail(
+            400,
+            error instanceof Error ? error.message : 'Invalid activity state',
+          )
+        }
+        turn.activityState = input.answer ?? {}
       } else if (input.action === 'CHECK') {
         if (!atActivity || turn.continued)
           fail(409, 'This activity is not open for answers.')
-        if (!activity!.choices.some((c) => c.id === input.choiceId))
-          fail(400, 'Choose an available answer.')
-        if (turn.submissions.length >= 5 || turn.submissions.at(-1)?.correct)
+        if (
+          turn.submissions.length >= 5 ||
+          (turn.submissions.length &&
+            turn.submissions.at(-1)?.correct !== false)
+        )
           fail(409, 'Continue to the next step.')
+        const answer = input.answer ?? turn.activityState ?? {}
+        let correct: boolean | null
+        try {
+          correct = gradeActivity(activity!, answer, input.choiceId)
+        } catch (error) {
+          fail(400, error instanceof Error ? error.message : 'Invalid answer')
+        }
+        turn.activityState = answer
         turn.submissions.push({
           requestId: input.requestId,
-          choiceId: input.choiceId!,
-          correct: input.choiceId === activity!.correctChoiceId,
+          choiceId: input.choiceId ?? '',
+          correct,
+          answer,
           hintUsed: turn.hintsUsed,
         })
         turn.retrying = false
@@ -339,11 +392,10 @@ export function createTutorController(provider?: IntelligenceProvider) {
         turn.hintsUsed = true
       } else if (input.action === 'RETRY') {
         if (
-          session.mode !== 'PRACTICE' ||
           !atActivity ||
           turn.continued ||
           !turn.submissions.length ||
-          turn.submissions.at(-1)?.correct ||
+          turn.submissions.at(-1)?.correct !== false ||
           turn.submissions.length >= 5
         )
           fail(409, 'This activity cannot be retried now.')
@@ -364,6 +416,7 @@ export function createTutorController(provider?: IntelligenceProvider) {
         }
       }
       turn.lastActivityAt = new Date().toISOString()
+      await assignmentAccess(res, session.assignmentId)
       const updated = await db.$transaction(async (tx) => {
         const changed = await tx.tutorSession.updateMany({
           where: { id: session.id, revision: input.revision, busyUntil: null },

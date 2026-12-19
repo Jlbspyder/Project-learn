@@ -1,4 +1,5 @@
 import type { PublicReply } from '../../server/intelligence/tutor-contracts.js'
+import type { ActivityAnswer } from '../../server/intelligence/activity-grading.js'
 export type LearningSession = {
   id: string
   revision: number
@@ -10,7 +11,12 @@ export type LearningSession = {
   current: {
     prompt: string
     reply: PublicReply
-    feedback: { correct: boolean; choiceId: string; explanation: string } | null
+    feedback: {
+      correct: boolean | null
+      choiceId: string
+      explanation: string
+    } | null
+    activityState?: ActivityAnswer | null
     hint: string | null
     attempts: number
     continued: boolean

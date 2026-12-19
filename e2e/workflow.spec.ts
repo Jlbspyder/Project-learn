@@ -220,7 +220,6 @@ test('guided classroom → recording/upload → reviewed lesson → publication 
     ),
     child.getByRole('button', { name: 'Play recording', exact: true }).click(),
   ])
-  await child.getByLabel('I’m testing with synthetic lesson data.').check()
   await child
     .getByRole('button', { name: 'Learn with me', exact: true })
     .click()

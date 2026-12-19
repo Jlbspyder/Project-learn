@@ -16,7 +16,10 @@ export function sessionProgress(
   if (session.expiresAt <= now)
     return { state: 'EXPIRED' as const, lastActivityAt, metrics: null }
   const activities = history.filter((turn) => !!turn.reply.activity)
-  const attempted = activities.filter((turn) => turn.submissions.length > 0)
+  const graded = activities.filter(
+    (turn) => !['DRAW', 'REGION'].includes(turn.reply.activity!.type),
+  )
+  const attempted = graded.filter((turn) => turn.submissions.length > 0)
   const successful = attempted.filter((turn) =>
     turn.submissions.some((answer) => answer.correct),
   )
@@ -29,6 +32,35 @@ export function sessionProgress(
     lastActivityAt,
     metrics: {
       responses: history.length,
+      activityTypes: [
+        ...new Set(activities.map((turn) => turn.reply.activity!.type)),
+      ].map((type) => {
+        const selected = activities.filter(
+          (turn) => turn.reply.activity!.type === type,
+        )
+        return {
+          type,
+          activities: selected.length,
+          attempts: selected.reduce(
+            (sum, turn) => sum + turn.submissions.length,
+            0,
+          ),
+          firstCorrect: selected.filter(
+            (turn) => turn.submissions[0]?.correct === true,
+          ).length,
+          hinted: selected.filter((turn) => turn.hintsUsed).length,
+          retries: selected.reduce(
+            (sum, turn) => sum + (turn.retriesUsed ?? 0),
+            0,
+          ),
+          ungraded: type === 'DRAW' || type === 'REGION',
+        }
+      }),
+      explorationsCompleted: activities.filter(
+        (turn) =>
+          ['DRAW', 'REGION'].includes(turn.reply.activity!.type) &&
+          turn.submissions.length > 0,
+      ).length,
       responsesCompleted: history.filter((turn) => turn.continued).length,
       questions: activities.length,
       questionsCompleted: activities.filter((turn) => turn.continued).length,

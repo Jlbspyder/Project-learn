@@ -219,11 +219,14 @@ function Details({
             Combine written material, uploads and recordings. Selected files and
             recordings need Save lesson; they cannot survive a refresh.
           </p>
-          <ul>
+          <ul className="selected-materials">
             {materials.map((material, index) => (
               <li key={index}>
                 {material.name}
                 <button
+                  className="remove-material"
+                  aria-label={`Remove ${material.name}`}
+                  title="Remove file"
                   type="button"
                   onClick={() =>
                     setMaterials((current) =>
@@ -231,7 +234,7 @@ function Details({
                     )
                   }
                 >
-                  Remove {material.name}
+                  <span aria-hidden="true">×</span>
                 </button>
               </li>
             ))}
@@ -320,6 +323,17 @@ export function LessonWorkflow() {
   })
   const versionId = value?.preparedVersionId ?? work?.versions[0]?.id
   const knowledge = work?.knowledge.find((k) => k.lessonVersionId === versionId)
+  const readableSources =
+    knowledge?.sources.filter(
+      (source) =>
+        !source.error &&
+        source.segments.some((segment) =>
+          (segment.correctedText ?? segment.originalText).trim(),
+        ),
+    ) ?? []
+  const readyToPublish =
+    readableSources.length > 0 &&
+    readableSources.every((source) => source.reviewed)
   const publishedHere =
     knowledge?.status === 'APPROVED' &&
     published.data?.some(
@@ -740,6 +754,11 @@ export function LessonWorkflow() {
                             })
                           }
                         >
+                          <p>
+                            Optional: generate a summary and questions. You can
+                            publish your saved, reviewed material without
+                            generating these.
+                          </p>
                           <fieldset disabled={busy || pending}>
                             <label className="checkbox-label">
                               <input type="checkbox" required />I checked the
@@ -750,7 +769,7 @@ export function LessonWorkflow() {
                         </ActionForm>
                       )}
                     <ProcessingWorkspace guided lessonId={id} />
-                    {!!knowledge.content.summary.length && (
+                    {readyToPublish && (
                       <button
                         className="workflow-next"
                         disabled={busy || pending}
@@ -764,9 +783,11 @@ export function LessonWorkflow() {
               </section>
               <section className="card" hidden={step !== 'publish'}>
                 <h2>Publish to classroom</h2>
-                {!knowledge?.content.summary.length && (
+                {!readyToPublish && (
                   <p>
-                    Prepare and review your lesson first.{' '}
+                    {knowledge
+                      ? 'Review and save each readable source in Transcripts before publishing. Generating a summary and questions is optional.'
+                      : 'Prepare your materials in Materials, then review and save the extracted text before publishing.'}{' '}
                     <button
                       className="text-action"
                       onClick={() => go('review')}
@@ -785,79 +806,73 @@ export function LessonWorkflow() {
                     </Link>
                   </>
                 )}
-                {!publishedHere &&
-                  knowledge &&
-                  !!knowledge.content.summary.length && (
-                    <ActionForm
-                      label="Publish to classroom"
-                      disabled={busy || pending}
-                      successMessage="Your lesson is published."
-                      submit={async (data) => {
-                        await action(`/lessons/${id}/workflow/publish`, {
-                          knowledgeId: knowledge.id,
-                          revision: knowledge.revision,
-                          classroomId: targetClassroom,
-                          reviewed: true,
-                          acknowledgeWarnings: data.get('warnings') === 'on',
-                        })
-                      }}
-                    >
-                      <fieldset disabled={busy || pending}>
-                        <label>
-                          Classroom
-                          <select
-                            required
-                            value={targetClassroom}
-                            onChange={(e) => setShareClassroom(e.target.value)}
-                          >
-                            <option value="">Choose a classroom</option>
-                            {classrooms.data.map((c) => (
-                              <option key={c.id} value={c.id}>
-                                {c.name} · {c.gradeBand}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        {!classrooms.data.length && (
-                          <p>
-                            <Link to="/teacher?tab=classes">
-                              Create a classroom
-                            </Link>{' '}
-                            when you are ready to share. Your lesson stays in
-                            your library.
-                          </p>
-                        )}
+                {!publishedHere && knowledge && readyToPublish && (
+                  <ActionForm
+                    label="Publish to classroom"
+                    disabled={busy || pending}
+                    successMessage="Your lesson is published."
+                    submit={async (data) => {
+                      await action(`/lessons/${id}/workflow/publish`, {
+                        knowledgeId: knowledge.id,
+                        revision: knowledge.revision,
+                        classroomId: targetClassroom,
+                        reviewed: true,
+                        acknowledgeWarnings: data.get('reviewed') === 'on',
+                      })
+                    }}
+                  >
+                    <fieldset disabled={busy || pending}>
+                      <label>
+                        Classroom
+                        <select
+                          required
+                          value={targetClassroom}
+                          onChange={(e) => setShareClassroom(e.target.value)}
+                        >
+                          <option value="">Choose a classroom</option>
+                          {classrooms.data.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name} · {c.gradeBand}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {!classrooms.data.length && (
                         <p>
-                          Publishing approves your saved lesson content and
-                          remaining draft questions and answers, keeps rejected
-                          questions out, and makes this lesson available to this
-                          classroom.
+                          <Link to="/teacher?tab=classes">
+                            Create a classroom
+                          </Link>{' '}
+                          when you are ready to share. Your lesson stays in your
+                          library.
                         </p>
-                        <label className="checkbox-label">
-                          <input type="checkbox" required />I reviewed the
-                          transcript, lesson content, questions and answers. My
-                          saved changes are ready for pupils.
-                        </label>
-                        {(knowledge.content.warnings.length > 0 ||
-                          knowledge.sources.some((source) => source.error)) && (
-                          <>
-                            <ul>
-                              {knowledge.content.warnings.map(
-                                (warning, index) => (
-                                  <li key={index}>{warning}</li>
-                                ),
-                              )}
-                            </ul>
-                            <label className="checkbox-label">
-                              <input name="warnings" type="checkbox" required />
-                              I reviewed the warnings and any materials that
-                              could not be read.
-                            </label>
-                          </>
-                        )}
-                      </fieldset>
-                    </ActionForm>
-                  )}
+                      )}
+                      <p>
+                        Publishing approves your reviewed material, saved lesson
+                        content and remaining draft questions and answers, keeps
+                        rejected questions out, and makes this lesson available
+                        to this classroom.
+                      </p>
+                      <label className="checkbox-label">
+                        <input name="reviewed" type="checkbox" required />I
+                        reviewed the material and any saved lesson content,
+                        questions and answers, including any warnings shown
+                        below. My saved changes are ready for pupils.
+                      </label>
+                      {(knowledge.content.warnings.length > 0 ||
+                        knowledge.sources.some((source) => source.error)) && (
+                        <>
+                          <ul>
+                            {knowledge.content.warnings.map(
+                              (warning, index) => (
+                                <li key={index}>{warning}</li>
+                              ),
+                            )}
+                          </ul>
+                        </>
+                      )}
+                    </fieldset>
+                  </ActionForm>
+                )}
                 {work?.knowledge.some((k) => k.status === 'APPROVED') && (
                   <details className="workflow-reuse">
                     <summary>

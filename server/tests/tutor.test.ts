@@ -12,10 +12,16 @@ import {
   tutorReplySchema,
   validateTutorReply,
   publicReply,
+  isChoiceActivity,
 } from '../intelligence/tutor-contracts.js'
 import { fixtureReply } from './tutor-fixture.js'
 import type { LearningSession } from '../../client/src/tutor-api.js'
 import type { IntelligenceProvider } from '../intelligence/provider.js'
+import {
+  activityTypes,
+  correctAnswers,
+  incorrectAnswers,
+} from './activities-fixture.js'
 
 let mongo: MongoMemoryReplSet, db: PrismaClient, app: Express
 const origin = 'http://localhost:5173'
@@ -44,7 +50,7 @@ const provider: IntelligenceProvider = {
     prompts.push(prompt)
     if (delay) await delay
     const reply = fixtureReply(prompt)
-    if (broken)
+    if (broken && reply.activity && isChoiceActivity(reply.activity))
       reply.activity!.choices[0].visual = {
         type: 'illustration',
         assetId: 'https://evil.test/image',
@@ -103,7 +109,10 @@ beforeAll(async () => {
     { env: process.env, timeout: 60000 },
   )
   db = (await import('../model/db.js')).db
-  app = (await import('../src/app.js')).createApp({ tutorProvider: provider })
+  app = (await import('../src/app.js')).createApp({
+    tutorProvider: provider,
+    requestLimit: 1000,
+  })
   teacher = await account('TEACHER')
   pupil = await account('PUPIL')
   outsider = await account('PUPIL')
@@ -204,6 +213,121 @@ function interact(
     revision: session.revision,
   })
 }
+
+it.each(activityTypes)(
+  'persists and grades %s through the existing authorized tutor flow',
+  async (type) => {
+    const localApp = (await import('../src/app.js')).createApp({
+      tutorProvider: provider,
+    })
+    const learner = supertest.agent(localApp)
+    const registered = await learner
+      .post('/api/auth/register')
+      .set('Origin', origin)
+      .send({
+        email: `${randomUUID()}@activities.test`,
+        password: 'Synthetic-password!',
+        displayName: 'Synthetic activity tester',
+        role: 'PUPIL',
+        demoAcknowledged: true,
+      })
+      .expect(201)
+    const learnerId = registered.body.user.id as string
+    const csrf = registered.body.csrfToken as string
+    await db.enrollment.create({ data: { classroomId, pupilId: learnerId } })
+    let session = (
+      await learner
+        .post(`/api/assignments/${assignmentId}/tutor`)
+        .set('Origin', origin)
+        .set('X-CSRF-Token', csrf)
+        .send({ mode: 'LEARN', demoAcknowledged: true })
+        .expect(200)
+    ).body as LearningSession
+    const write = (
+      action: string,
+      extra: object = {},
+      requestId = randomUUID(),
+    ) =>
+      learner
+        .post(
+          `/api/tutor/${session.id}/${action === 'ask' ? 'ask' : 'interact'}`,
+        )
+        .set('Origin', origin)
+        .set('X-CSRF-Token', csrf)
+        .send({
+          requestId,
+          revision: session.revision,
+          ...(action === 'ask' ? {} : { action }),
+          ...extra,
+        })
+    session = (await write('ask', { question: `Activity ${type}` }).expect(200))
+      .body
+    expect(session.current?.reply.activity?.type).toBe(type)
+    expect(JSON.stringify(session.current)).not.toMatch(
+      /"(solution|solutionIds|targetNumerator|expectedGroups|answers|correctChoiceId)":/,
+    )
+    session = (await write('CONTINUE').expect(200)).body
+    session = (
+      await write('SAVE', { answer: correctAnswers[type] }).expect(200)
+    ).body
+    const count = prompts.length
+    session = (await learner.get(`/api/tutor/${session.id}`).expect(200)).body
+    expect(session.current?.activityState).toEqual(correctAnswers[type])
+    session = (await write('HINT').expect(200)).body
+    expect(session.current?.hint).toBeTruthy()
+    if (incorrectAnswers[type]) {
+      session = (
+        await write('CHECK', { answer: incorrectAnswers[type] }).expect(200)
+      ).body
+      expect(session.current?.feedback?.correct).toBe(false)
+      session = (await write('RETRY').expect(200)).body
+      session = (await learner.get(`/api/tutor/${session.id}`).expect(200)).body
+      expect(session.current?.feedback).toBeNull()
+    }
+    const checkId = randomUUID()
+    session = (
+      await write('CHECK', { answer: correctAnswers[type] }, checkId).expect(
+        200,
+      )
+    ).body
+    expect(session.current?.feedback?.correct).toBe(
+      ['DRAW', 'REGION'].includes(type) ? null : true,
+    )
+    session = (
+      await write('CHECK', { answer: correctAnswers[type] }, checkId).expect(
+        200,
+      )
+    ).body
+    expect(session.current?.attempts).toBe(incorrectAnswers[type] ? 2 : 1)
+    session = (await write('CONTINUE').expect(200)).body
+    expect(session.current?.continued).toBe(true)
+    expect(prompts).toHaveLength(count)
+    await outsider.agent.get(`/api/tutor/${session.id}`).expect(404)
+    await db.enrollment.updateMany({
+      where: { pupilId: learnerId, classroomId },
+      data: { status: 'INACTIVE' },
+    })
+    await learner.get(`/api/tutor/${session.id}`).expect(404)
+    await write('CHECK', { answer: correctAnswers[type] }).expect(404)
+  },
+)
+
+it('blocks activities when a published lesson is withdrawn', async () => {
+  const session = await open('LEARN')
+  const knowledge = await db.lessonKnowledge.findUniqueOrThrow({
+    where: { id: knowledgeId },
+  })
+  await db.lesson.update({
+    where: { id: knowledge.lessonId },
+    data: { status: 'DRAFT' },
+  })
+  await pupil.agent.get(`/api/tutor/${session.id}`).expect(404)
+  await ask(session, 'Help').expect(404)
+  await db.lesson.update({
+    where: { id: knowledge.lessonId },
+    data: { status: 'PUBLISHED' },
+  })
+})
 
 it('enforces modes, enrollment, ownership, CSRF, approved context and demo gating', async () => {
   await mutate(pupil, `/assignments/${assignmentId}/tutor`, {
@@ -343,11 +467,13 @@ it('supports pictures/text selection, rejects malformed assets and keeps learner
   session = (await ask(session, 'Give me a text choice').expect(200)).body
   expect(session.current?.reply.activity?.type).toBe('TEXT_SELECT')
   broken = true
-  await ask(session, 'Use a picture').expect(502)
+  const fallback = await ask(session, 'Use a picture').expect(200)
+  expect(fallback.body.current.reply.activity).toBeNull()
+  expect(fallback.body.current.reply.safety).toBe('UNCERTAIN')
   broken = false
   const saved = (await pupil.agent.get(`/api/tutor/${session.id}`).expect(200))
     .body
-  expect(saved.turnCount).toBe(2)
+  expect(saved.turnCount).toBe(3)
   budgetBlocked = true
   const blocked = await ask(saved, 'Explain with a picture').expect(429)
   expect(blocked.body.error.message).toContain('daily allowance')
@@ -381,9 +507,13 @@ it('rejects invalid diagrams, wrong answer keys, invented references and unknown
     /match the example/,
   )
   const bad = structuredClone(reply)
+  if (!bad.activity || !isChoiceActivity(bad.activity))
+    throw new Error('Expected choice fixture')
   bad.activity!.correctChoiceId = 'a'
   expect(() => validateTutorReply(bad, ['evidence'], [])).toThrow(/grading/)
   const invalid = structuredClone(reply)
+  if (!invalid.activity || !isChoiceActivity(invalid.activity))
+    throw new Error('Expected choice fixture')
   invalid.activity!.choices[0].visual = {
     type: 'fraction',
     shape: 'circle',

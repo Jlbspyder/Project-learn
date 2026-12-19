@@ -42,15 +42,32 @@ export function SessionActivity({
   if (value.state === 'EXPIRED')
     return <span className="progress-muted">Older activity unavailable</span>
   const m = value.metrics!
+  const types = m.activityTypes?.map((a) => (
+    <p key={a.type}>
+      {a.type.replaceAll('_', ' ')}: {a.activities} activities, {a.attempts}{' '}
+      attempts,{' '}
+      {a.ungraded
+        ? 'ungraded exploration'
+        : `${a.firstCorrect} correct first try`}
+      , {a.hinted} with hints, {a.retries} retries
+    </p>
+  ))
   if (!m.attempted)
     return (
       <div className="performance-summary">
         <strong>{value.state === 'OPENED' ? 'Opened' : 'Started'}</strong>
         <small>No answers yet</small>
+        {types}
       </div>
     )
   return (
     <div className="performance-summary">
+      {types && (
+        <details>
+          <summary>Activity types</summary>
+          {types}
+        </details>
+      )}
       <strong>{Math.round((m.firstCorrect / m.attempted) * 100)}%</strong>
       <small>
         {m.firstCorrect}/{m.attempted} correct first try

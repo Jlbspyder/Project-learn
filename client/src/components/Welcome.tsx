@@ -58,7 +58,7 @@ export function Welcome() {
           </Link>
         </div>
         <p className="welcome-fine">
-          No sign-up needed. Explore a prepared demo at your own pace.
+          No sign-up needed. Explore Learn as a teacher or student.
         </p>
       </section>
 
@@ -267,8 +267,10 @@ export function Welcome() {
         <Accordion title="Are the demo tutor replies live AI?">
           <p>
             No. The public demos use prepared explanations, hints and
-            activities. Live AI generation and tutoring are limited to
-            explicitly approved test accounts.
+            activities. Open a guest teacher workspace to generate lesson
+            content without signing in. Guest pupils can also use live tutoring
+            for lessons shared with their classroom. Server availability and
+            usage limits apply.
           </p>
         </Accordion>
         <Accordion title="What can I add to a lesson?">

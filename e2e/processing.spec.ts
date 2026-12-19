@@ -31,7 +31,9 @@ test('teacher prepares private sources, reviews a manual question and freezes a 
     title: 'Adding counters',
     subjectId: subject.id,
     gradeBand: 'Ages 7–9',
-    notes: 'Two counters plus three counters equals five counters.',
+    notes:
+      'Two counters plus three counters equals five counters.' +
+      '\nA counter is a small object used for counting.'.repeat(240),
   })
   await post(`/lessons/${lesson.id}/publish`, { revision: lesson.revision })
   await page.goto(`/teacher/lessons/${lesson.id}/review`)
@@ -45,6 +47,38 @@ test('teacher prepares private sources, reviews a manual question and freezes a 
     page.getByText('Lesson materials: Ready to review', { exact: true }),
   ).toBeVisible({ timeout: 15000 })
   await expect(page.getByText(/Live preparation is unavailable/)).toBeVisible()
+  await page.getByRole('button', { name: 'Transcripts', exact: true }).click()
+  const sourceReview = page
+    .locator('details')
+    .filter({
+      has: page.locator('summary', { hasText: 'Written lesson notes' }),
+    })
+    .first()
+  await sourceReview.locator('summary').first().click()
+  await expect(
+    page.getByRole('textbox', { name: 'Reviewed text', exact: true }),
+  ).toHaveCount(1)
+  await page
+    .getByRole('textbox', { name: 'Reviewed text', exact: true })
+    .fill(
+      'Two counters plus three counters equals five counters. We can count all five together.',
+    )
+  const savedReview = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/sources') &&
+      response.request().method() === 'PUT' &&
+      response.ok(),
+  )
+  await sourceReview.getByRole('button', { name: 'Save', exact: true }).click()
+  await savedReview
+  const checked = await (
+    await context.request.get(`/api/lessons/${lesson.id}/processing`)
+  ).json()
+  expect(checked.knowledge[0].sources[0].segments).toHaveLength(2)
+  expect(checked.knowledge[0].sources[0].segments[0].correctedText).toContain(
+    'count all five together',
+  )
+  await page.reload()
   await page
     .getByRole('button', { name: 'Questions & answers', exact: true })
     .click()
@@ -122,6 +156,9 @@ test('teacher prepares private sources, reviews a manual question and freezes a 
   expect(reviewed.knowledge[0].content.questions[0].status).toBe('APPROVED')
   expect(reviewed.knowledge[0].content.questions[1].status).toBe('APPROVED')
   expect(reviewed.knowledge[0].content.questions[2].status).toBe('REJECTED')
+  await page
+    .getByRole('checkbox', { name: /I have reviewed the sources/ })
+    .check()
   await page
     .getByRole('button', { name: 'Approve knowledge revision', exact: true })
     .click()

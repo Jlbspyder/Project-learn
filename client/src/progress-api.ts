@@ -3,6 +3,16 @@ export type SessionProgress = {
   lastActivityAt: string | null
   metrics: null | {
     responses: number
+    activityTypes?: {
+      type: string
+      activities: number
+      attempts: number
+      firstCorrect: number
+      hinted: number
+      retries: number
+      ungraded: boolean
+    }[]
+    explorationsCompleted?: number
     responsesCompleted: number
     questions: number
     questionsCompleted: number

@@ -50,7 +50,7 @@ export const blockSchema = z.discriminatedUnion('type', [
     ...provenance,
   }),
 ])
-export const activitySchema = z.object({
+export const choiceActivitySchema = z.object({
   type: z.enum(['TEXT_SELECT', 'PICTURE_SELECT', 'FRACTION_SELECT']),
   question: text,
   choices: z
@@ -74,6 +74,84 @@ export const activitySchema = z.object({
   explanation: text,
   sourceIds: z.array(z.string().min(1).max(100)).max(6),
 })
+const itemId = z.string().regex(/^[a-z0-9-]{1,30}$/)
+const item = z.object({ id: itemId, label: z.string().trim().min(1).max(200) })
+const position = { x: z.number().min(5).max(95), y: z.number().min(5).max(95) }
+const activityBase = {
+  version: z.literal(2),
+  id: itemId,
+  question: text,
+  hint: text,
+  explanation: text,
+  sourceIds: z.array(z.string().min(1).max(100)).max(6),
+}
+const mappingFields = {
+  items: z.array(item).min(2).max(8),
+  targets: z.array(item.extend(position)).min(2).max(8),
+  solution: z
+    .array(z.object({ itemId, targetId: itemId }))
+    .min(2)
+    .max(8),
+}
+export const interactiveActivitySchema = z.discriminatedUnion('type', [
+  z.object({ ...activityBase, ...mappingFields, type: z.literal('MATCH') }),
+  z.object({ ...activityBase, ...mappingFields, type: z.literal('SORT') }),
+  z.object({
+    ...activityBase,
+    ...mappingFields,
+    type: z.literal('LABEL'),
+    diagram: z.enum(['plant', 'water-cycle', 'parts']),
+  }),
+  z.object({
+    ...activityBase,
+    type: z.literal('ORDER'),
+    items: z.array(item).min(2).max(8),
+    solutionIds: z.array(itemId).min(2).max(8),
+  }),
+  z.object({
+    ...activityBase,
+    type: z.literal('BLANK'),
+    items: z
+      .array(
+        z.object({
+          id: itemId,
+          label: text,
+          answers: z.array(z.string().trim().min(1).max(100)).min(1).max(5),
+        }),
+      )
+      .min(1)
+      .max(5),
+  }),
+  z.object({
+    ...activityBase,
+    type: z.literal('FRACTION_BUILD'),
+    shape: z.enum(['bar', 'circle']),
+    denominator: z.number().int().min(2).max(12),
+    targetNumerator: z.number().int().min(0).max(12),
+  }),
+  z.object({
+    ...activityBase,
+    type: z.literal('COUNT_GROUP'),
+    assetId: z.enum(illustrationIds),
+    count: z.number().int().min(1).max(20),
+    groupSize: z.number().int().min(1).max(10),
+    expectedGroups: z.number().int().min(1).max(20),
+  }),
+  z.object({
+    ...activityBase,
+    type: z.literal('REGION'),
+    diagram: z.enum(['plant', 'water-cycle', 'parts']),
+    regions: z
+      .array(item.extend({ ...position, explanation: text }))
+      .min(2)
+      .max(8),
+  }),
+  z.object({ ...activityBase, type: z.literal('DRAW'), prompt: text }),
+])
+export const activitySchema = z.union([
+  choiceActivitySchema,
+  interactiveActivitySchema,
+])
 export const tutorReplySchema = z.object({
   blocks: z.array(blockSchema).min(1).max(5),
   activity: activitySchema.nullable(),
@@ -81,20 +159,57 @@ export const tutorReplySchema = z.object({
 })
 export type TutorReply = z.infer<typeof tutorReplySchema>
 export type Visual = z.infer<typeof visualSchema>
-export type PublicActivity = Omit<
-  NonNullable<TutorReply['activity']>,
-  'correctChoiceId' | 'hint' | 'explanation'
->
+export type ChoiceActivity = z.infer<typeof choiceActivitySchema>
+export type InteractiveActivity = z.infer<typeof interactiveActivitySchema>
+type PublicInteractive<T> = T extends InteractiveActivity
+  ? Omit<
+      T,
+      | 'hint'
+      | 'explanation'
+      | 'solution'
+      | 'solutionIds'
+      | 'targetNumerator'
+      | 'expectedGroups'
+      | 'items'
+    > &
+      (T extends { items: infer I }
+        ? {
+            items: I extends { id: string; label: string }[]
+              ? { id: string; label: string }[]
+              : never
+          }
+        : object)
+  : never
+export type PublicActivity =
+  | Omit<ChoiceActivity, 'correctChoiceId' | 'hint' | 'explanation'>
+  | PublicInteractive<InteractiveActivity>
+export const isChoiceActivity = (
+  activity: NonNullable<TutorReply['activity']>,
+): activity is ChoiceActivity => 'choices' in activity
 export type PublicReply = Omit<TutorReply, 'activity'> & {
   activity: PublicActivity | null
 }
 export function publicReply(reply: TutorReply): PublicReply {
   if (!reply.activity) return reply
-  const { correctChoiceId, hint, explanation, ...activity } = reply.activity
-  void correctChoiceId
-  void hint
-  void explanation
-  return { ...reply, activity }
+  const activity = JSON.parse(JSON.stringify(reply.activity))
+  for (const key of [
+    'correctChoiceId',
+    'hint',
+    'explanation',
+    'solution',
+    'solutionIds',
+    'targetNumerator',
+    'expectedGroups',
+  ])
+    delete activity[key]
+  if (activity.type === 'BLANK')
+    activity.items = activity.items.map(
+      (entry: { id: string; label: string }) => ({
+        id: entry.id,
+        label: entry.label,
+      }),
+    )
+  return { ...reply, activity: activity as PublicActivity }
 }
 export function validateTutorReply(
   reply: TutorReply,
@@ -135,6 +250,10 @@ export function validateTutorReply(
   const activity = reply.activity
   if (activity) {
     checkSources(activity.sourceIds)
+    if (!isChoiceActivity(activity)) {
+      validateInteractiveActivity(activity)
+      return reply
+    }
     if (
       new Set(activity.choices.map((c) => c.id)).size !==
         activity.choices.length ||
@@ -175,4 +294,56 @@ export function validateTutorReply(
       throw new Error('Unexpected fraction target')
   }
   return reply
+}
+
+export function validateInteractiveActivity(activity: InteractiveActivity) {
+  const unique = (ids: string[]) => new Set(ids).size === ids.length
+  if ('items' in activity && !unique(activity.items.map((i) => i.id)))
+    throw new Error('Duplicate activity item IDs')
+  if ('targets' in activity) {
+    if (
+      !unique(activity.targets.map((i) => i.id)) ||
+      !unique(activity.solution.map((i) => i.itemId)) ||
+      activity.solution.length !== activity.items.length ||
+      activity.items.some(
+        (i) => !activity.solution.some((s) => s.itemId === i.id),
+      ) ||
+      activity.solution.some(
+        (s) => !activity.targets.some((t) => t.id === s.targetId),
+      )
+    )
+      throw new Error('Invalid activity mapping')
+    if (
+      activity.type !== 'SORT' &&
+      (activity.targets.length !== activity.items.length ||
+        !unique(activity.solution.map((s) => s.targetId)))
+    )
+      throw new Error('Matching needs one target per item')
+  }
+  if (
+    activity.type === 'ORDER' &&
+    (!unique(activity.solutionIds) ||
+      activity.solutionIds.length !== activity.items.length ||
+      activity.solutionIds.some(
+        (id) => !activity.items.some((i) => i.id === id),
+      ))
+  )
+    throw new Error('Invalid sequence')
+  if (
+    activity.type === 'BLANK' &&
+    activity.items.some((i) => !i.label.includes('____'))
+  )
+    throw new Error('Blank prompt needs a visible gap')
+  if (
+    activity.type === 'FRACTION_BUILD' &&
+    activity.targetNumerator > activity.denominator
+  )
+    throw new Error('Invalid fraction total')
+  if (
+    activity.type === 'COUNT_GROUP' &&
+    activity.expectedGroups * activity.groupSize !== activity.count
+  )
+    throw new Error('Invalid grouping total')
+  if (activity.type === 'REGION' && !unique(activity.regions.map((i) => i.id)))
+    throw new Error('Duplicate diagram regions')
 }

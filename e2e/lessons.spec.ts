@@ -140,7 +140,14 @@ test('teacher records and uploads English/science lessons; pupil plays and indep
         'An error occurred. Please try again.',
       )
     }
+    const savedUpload = teacher.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/lessons/${lessonId}/assets`) &&
+        response.request().method() === 'POST' &&
+        response.status() === 201,
+    )
     await teacher.getByRole('button', { name: 'Upload selected file' }).click()
+    await savedUpload
     await expect(
       teacher.getByRole('heading', {
         name: name.charAt(0).toUpperCase() + name.slice(1),

@@ -161,6 +161,13 @@ test('teachers and assigned pupils read PDF/Word/text and view images privately'
         ? 'readable educational notes'
         : 'Unicode characters',
     )
+    await pupilPage.getByLabel('Reader options', { exact: true }).click()
+    await expect(
+      pupilPage.getByRole('link', { name: 'Download original' }),
+    ).toBeVisible()
+    await expect(
+      pupilPage.getByRole('link', { name: 'Open original in new tab' }),
+    ).toHaveCount(0)
     await pupilPage
       .getByRole('combobox', { name: 'Text size' })
       .selectOption('24')
@@ -176,6 +183,7 @@ test('teachers and assigned pupils read PDF/Word/text and view images privately'
         .evaluate((image: HTMLImageElement) => image.naturalWidth),
     )
     .toBe(1)
+  await pupilPage.getByLabel('Reader options', { exact: true }).click()
   await pupilPage
     .getByRole('combobox', { name: 'Image zoom' })
     .selectOption('150')
