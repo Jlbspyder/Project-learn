@@ -807,7 +807,8 @@ it('keeps photos private, requires explicit caricature approval, reuses requests
     { agent: guest, id: guestSession.user.id, csrf: guestSession.csrfToken },
     '/profile/avatar/generate',
     { requestId: randomUUID(), consent: true },
-  ).expect(403)
+  ).expect(200)
+  expect(generator).toHaveBeenCalledTimes(2)
   await owner.agent
     .delete('/api/profile/avatar')
     .set('Origin', origin)
